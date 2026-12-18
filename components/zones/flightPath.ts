@@ -1,73 +1,179 @@
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => x * x * (3 - 2 * x);
+const smooth = (x: number) => ease(clamp(x));
 
-// The page is reversible. The vehicle has its own heading, discarded hardware
-// and a point of no return. Distances are measured in viewport heights.
+type FlightState = 'READY' | 'LAUNCHING' | 'ASCENDING' | 'ORBITING' | 'RETURNING'
+  | 'GROUNDED' | 'FAILED_LAUNCH' | 'FALLING' | 'CONSUMED';
+
+const ground = .12;
+const liftoff = .21;
+const climbTime = 1.32;
+const stallTime = .24;
+const dropTime = climbTime + stallTime;
+
+// Seconds and viewport heights. The climb spends its initial impulse against
+// gravity. A short stall lets one wing dip before the nose follows it down.
+function failedPass(seconds: number, startY: number) {
+  const up = clamp(seconds / climbTime);
+  const fall = Math.max(0, seconds - dropTime);
+  const height = .295 * up * (2 - up) - .55 * fall * fall;
+  const correction = smooth((up-.43)/.28) - smooth((up-.71)/.25);
+  const tip = smooth((seconds-climbTime+.08)/.87);
+  return {
+    y: startY - height,
+    offset: -3.2 * up * (2-up) - 3.6 * tip - 1.3 * fall,
+    bank: -8 - 8*up + 5*correction - 141*tip,
+    roll: -.13 + .23*correction - .32*up + .67*tip,
+    pitch: .18 + .32*up - .72*tip,
+    scale: .78 + .28*up - .26*smooth(fall/1.1),
+    wake: smooth(up/.38) * (1-smooth((up-.38)/.58)),
+    visible: smooth(seconds/.24) * (1-smooth((fall-1.18)/.24)),
+  };
+}
+
+// A page can rewind. Staging, touchdown and the event horizon cannot.
+// Only this controller owns the clocks. Rendering never drives transitions.
 export function createFlightPath() {
-  let altitude = 0;
-  let extreme = 0;
-  let returning = false;
-  let turn = 0;
-  let previous = 0;
-  let plunge: number | undefined;
-  let boosters: number | undefined;
-  let tank: number | undefined;
+  let state: FlightState = 'READY';
+  let altitude = 0, extreme = 0, turn = 0, velocity = 0, previous = 0;
+  let boosters: number | undefined, tank: number | undefined;
+  let plunge = 0, attempt = 0, startY = 0;
+  let armed = false, landing = false;
+
+  function followScroll(target: number, progress: number, now: number, dt: number, still: boolean) {
+    if (state === 'READY' && target < liftoff) {
+      altitude = extreme = target;
+      return false;
+    }
+
+    // Hysteresis filters wheel bounce. Once the camera reaches Earth,
+    // finish the glide even if a second swipe arrives during the bank.
+    const returning = state === 'RETURNING';
+    extreme = returning ? Math.min(extreme,target) : Math.max(extreme,target);
+    if (!landing && Math.abs(target-extreme) > .075) {
+      state = returning ? 'ASCENDING' : 'RETURNING';
+      extreme = target;
+      velocity = 0;
+    }
+    const down = state === 'RETURNING';
+    if (down && target <= ground) landing = true;
+    if (progress >= .12 || down) boosters ??= now;
+    if (progress >= .225 || down) tank ??= now;
+
+    turn = still ? Number(down) : clamp(turn + (down ? 1 : -1)*dt/780);
+    const goal = landing ? 0 : target;
+    const gap = goal-altitude;
+    const forward = down ? gap < 0 : gap > 0;
+    if (!forward) velocity = 0;
+    if (forward && (down ? turn > .6 : turn < .4)) {
+      if (still || Math.abs(gap) < .001 || (!down && !turn && gap < .12)) {
+        altitude = goal;
+        velocity = 0;
+      } else if (down) {
+        // Exact critically damped response. Denser air slows the last
+        // viewport of descent without frame-rate-dependent overshoot.
+        const omega = 12 - 4*smooth(1-altitude);
+        const t = dt/1000, decay = Math.exp(-omega*t);
+        const slope = velocity - omega*gap;
+        altitude = Math.max(goal, goal + (slope*t-gap)*decay);
+        velocity = (velocity-omega*slope*t)*decay;
+      } else {
+        altitude += gap * (1-Math.exp(-dt/118));
+      }
+    }
+    if (!down) state = altitude < 1 ? 'LAUNCHING' : progress < .225 ? 'ASCENDING' : 'ORBITING';
+    if (landing && altitude <= .15 && turn === 1) {
+      state = 'GROUNDED';
+      armed = true;
+      landing = false;
+      altitude = turn = velocity = 0;
+      return target >= liftoff;
+    }
+    return (forward && altitude !== goal) || turn !== Number(down);
+  }
 
   return function advance(target: number, progress: number, capture: number, now: number, still: boolean) {
     const dt = Math.max(0, Math.min(64, now - previous));
     previous = now;
+    let failed: ReturnType<typeof failedPass> | undefined;
+    let phase = 0;
+    let moving = false;
 
-    if (capture >= .84 && plunge === undefined) plunge = now;
-    // Leaving the portal mid-warp ends the shot. A quick return to the
-    // top must never reveal a partially consumed shuttle.
-    if (plunge !== undefined && (still || capture < .55)) plunge = -Infinity;
-    const captured = plunge !== undefined;
-    const phase = plunge === undefined ? 0 : clamp((now - plunge) / 1500);
-
-    // Require sustained travel before turning. Tiny reversals from trackpad
-    // momentum should neither move the shuttle tail-first nor start a flip.
-    // Reset a returning nose only below the outbound visibility threshold.
-    const inClouds = altitude < .2 && target < (returning ? .07 : .2);
-    if (captured || inClouds) {
-      returning = false;
-      extreme = target;
-      turn = 0;
-      altitude = target;
-    } else {
-      extreme = returning ? Math.min(extreme, target) : Math.max(extreme, target);
-      if (Math.abs(target - extreme) > .075) {
-        returning = !returning;
-        extreme = target;
-      }
-      turn = still ? Number(returning) : clamp(turn + (returning ? 1 : -1) * dt / 780);
-      // Hold altitude through the bank, then ease into the new flight path.
-      const forward = returning ? target < altitude : target > altitude;
-      if (forward && (returning ? turn > .6 : turn < .4)) {
-        const gap = target - altitude;
-        const fraction = still || (!returning && turn === 0 && gap < .12)
-          ? 1 : 1 - Math.exp(-dt / 118);
-        altitude = Math.abs(gap) < .001 ? target : altitude + gap * fraction;
+    if (state === 'GROUNDED') {
+      if (target <= ground) armed = true;
+      if (armed && target >= liftoff) {
+        armed = false;
+        state = 'FAILED_LAUNCH';
+        attempt = now;
+        startY = Math.min(.70, .24 + target*.91);
       }
     }
 
-    // A return before orbit sheds any remaining launch hardware. Release
-    // times never reset, even when the orbiter disappears into the clouds.
-    if (progress >= .12 || returning) boosters ??= now;
-    if (progress >= .225 || returning) tank ??= now;
-    if (progress > .47 || still) {
-      if (boosters !== undefined) boosters = -Infinity;
-      if (tank !== undefined) tank = -Infinity;
+    if (state === 'FAILED_LAUNCH' || state === 'FALLING') {
+      const seconds = (now-attempt)/1000;
+      if (still || seconds >= dropTime+1.42) {
+        state = 'GROUNDED';
+        armed = target <= ground;
+      } else {
+        if (seconds >= dropTime) state = 'FALLING';
+        failed = failedPass(seconds, startY);
+        moving = true;
+      }
+    } else if (state !== 'GROUNDED') {
+      if (state !== 'CONSUMED' && !landing && capture >= .84) {
+        state = 'CONSUMED';
+        plunge = now;
+      }
+      if (state === 'CONSUMED') {
+        // Leaving mid-warp finishes the shot, even on an immediate revisit.
+        if (still || capture < .55) plunge = -Infinity;
+        phase = clamp((now-plunge)/1500);
+        turn = 0;
+        altitude = target;
+        moving = phase < 1;
+      } else {
+        moving = followScroll(target,progress,now,dt,still);
+      }
+    }
+
+    const captured = state === 'CONSUMED';
+    if (captured || state === 'GROUNDED' || progress > .47 || still) {
+      if (boosters !== undefined || captured) boosters = -Infinity;
+      if (tank !== undefined || captured) tank = -Infinity;
     }
     const elapsed = (start: number | undefined, duration: number) =>
-      start === undefined ? 0 : clamp((now - start) / duration);
-    const release = elapsed(boosters, 1650);
-    const separation = elapsed(tank, 1950);
-    const moving = returning ? altitude > target : altitude < target;
-    const animating = captured ? phase < 1 : !still && (
-      moving || turn !== Number(returning) ||
-      (boosters !== undefined && release < 1) || (tank !== undefined && separation < 1)
-    );
-    return { altitude, turn: ease(turn), release, separation, captured, phase, animating };
+      start === undefined ? 0 : clamp((now-start)/duration);
+    const release = elapsed(boosters,1650);
+    const separation = elapsed(tank,1950);
+    const staging = (boosters !== undefined && release < 1) || (tank !== undefined && separation < 1);
+    return { state, altitude, turn:ease(turn), release, separation, captured, phase, failed,
+      animating: !still && (moving || staging) };
+  };
+}
+
+export type TrackPose = { x: number; y: number; bank: number; depth: number };
+
+// Screen coordinates, independent of the sticky layer's offset. Carry only
+// a little lateral speed through the turn. Cover the remaining distance as
+// altitude is lost so even a turn from the far left reads as a glide.
+export function returnPass(origin: TrackPose & { altitude: number }, altitude: number,
+  turn: number, flight: number, climbY: number, phone: boolean) {
+  const lane = phone ? 84 : 68;
+  const side = origin.x < lane-3 ? -1 : 1;
+  const air = smooth(1-altitude);
+  const bank = smooth((turn-.16)/.84);
+  const descent = smooth(1-altitude/Math.max(.01,origin.altitude));
+  const travel = .10*bank + .90*descent;
+  const arc = Math.sin(Math.PI*turn);
+  const cross = Math.atan((lane-origin.x)*.035)*(phone?23:39)*(1-descent);
+  const glideY = .51-.64*climbY+.15*air;
+  const blend = (a:number,b:number) => a+(b-a)*bank;
+  return {
+    side,
+    x: origin.x + (lane+8*air-origin.x)*travel - side*(phone?2:3)*arc,
+    y: origin.y + (Math.max(origin.y,glideY)-origin.y)*travel - .035*arc,
+    bank: blend(origin.bank, -12+5*air-cross),
+    depth: blend(origin.depth, (phone?1.14:1.28)-.52*air-.39*flight),
   };
 }
 

@@ -9,7 +9,7 @@ import Corridor from './Corridor';
 import Sketchbook, { BookCover } from './Sketchbook';
 import bookStyles from './Sketchbook.module.css';
 import type { FlightPose } from './shuttle';
-import { createFlightPath, orbitalTrack, portalPass, storyPass } from './flightPath';
+import { createFlightPath, orbitalTrack, portalPass, returnPass, storyPass, type TrackPose } from './flightPath';
 import LinkedInCarousel, { type LinkedInPost } from '@/components/LinkedInCarousel';
 
 const LINKEDIN_POSTS: LinkedInPost[] = [
@@ -257,6 +257,10 @@ function Scrapbook({ open }: {open: OpenExhibit}) {
 const clamp = (n: number) => Math.max(0, Math.min(1,n));
 const smooth = (v: number) => { const x=clamp(v); return x*x*(3-2*x); };
 
+// Survive client-side trips to case studies. Reloading the document creates
+// a fresh module and launch stack, with no storage shared between tabs.
+const advance = createFlightPath();
+
 export default function SpaceZone() {
   const [viewer,setViewer] = useState<{items: Exhibit[];start:number}>();
   const open: OpenExhibit = (items,start) => setViewer({items,start});
@@ -317,7 +321,8 @@ export default function SpaceZone() {
     }
 
     let inRange = false;
-    const advance = createFlightPath();
+    let turnOrigin: (TrackPose & { altitude: number }) | undefined;
+    let fallVisibility = 1;
     let pendingEntry=false;
     let lastApproach = 1;
     function requestEntry(event:MouseEvent) {
@@ -349,12 +354,14 @@ export default function SpaceZone() {
       const css = stage.style;
 
       const path = advance(Math.max(0,bottom/height),progress,capture,performance.now(),still);
-      const { phase, turn, release, separation, captured } = path;
+      const { phase, turn, separation, captured, failed, state } = path;
+      if (ship.dataset.flight !== state) ship.dataset.flight = state;
       const diving = captured && phase < 1;
-      ship.dataset.diving = String(diving);
+      if (ship.dataset.diving !== String(diving)) ship.dataset.diving = String(diving);
       if (path.animating) update();
       if (pendingEntry && phase === 1) { pendingEntry=false; setCorridor(true); }
-      const wake = still || captured ? 0 : smooth((path.altitude-.155)/.18);
+      const wake = still || captured ? 0 : failed ? .32*failed.wake
+        : smooth((path.altitude-.155)/.18)*(1-turn*.84);
       clouds?.style.setProperty('--wake',String(wake));
       if (bottom < 0) {
         css.setProperty('--visible','0');
@@ -382,8 +389,7 @@ export default function SpaceZone() {
       const rise = smooth(capture/.78);
       const arc = Math.sin(Math.PI*dive);
       const { heading, climbY } = orbitalTrack(path.altitude, flight, portrait, width < height);
-      const bankArc = Math.sin(turn*Math.PI);
-      const cloudY = .255 + .30*smooth(lift) + turn*.36*(1-smooth(lift));
+      const cloudY = .255 + .30*smooth(lift);
       const baseY = 1-launch + cloudY - climbY;
       // Keep the flight on the same physical strip as the Polaroids. Its
       // sticky layer sits beneath the paper so each pass occludes the hull.
@@ -395,31 +401,60 @@ export default function SpaceZone() {
         -8 + (pass.bank+8)*pass.blend,
         portrait, width/height, holeY, approachHole, dive,
       );
-      const x = still ? lane : orbit.x - (portrait?3:4)*bankArc;
-      const y = still ? .24 : orbit.y;
-      const bank = still ? 0 : orbit.bank;
-      if (phase < 1) fly?.({progress:flight,bank,still,capture:dive,launch:lift,turn,release,separation});
+      const depth = (.44 + (portrait?.87:1.05)*smooth((lift-.06)/.94)
+        - (portrait?.54:.75)*smooth((flight-.06)/.82))*pass.scale;
+      let pose = { ...orbit, depth };
+      let signedTurn = still ? 0 : turn;
+      if (turn > 0 && !still) {
+        const offset = 1-launch;
+        turnOrigin ??= { ...pose, y:orbit.y-offset, altitude:path.altitude };
+        const inbound = returnPass(turnOrigin,path.altitude,turn,flight,climbY,portrait);
+        signedTurn *= inbound.side;
+        // If the visitor changes direction midair, ease back onto the track.
+        const weight = state === 'RETURNING' ? 1 : smooth(turn/.65);
+        const blend = (a:number,b:number) => a+(b-a)*weight;
+        pose = { x:blend(orbit.x,inbound.x), y:blend(orbit.y,inbound.y+offset),
+          bank:blend(orbit.bank,inbound.bank), depth:blend(depth,inbound.depth) };
+      } else turnOrigin = undefined;
+      if (failed) {
+        // Cancel the sticky stage's own motion. The arc lives in screen
+        // coordinates, with only the cloud occlusion tied to the scenery.
+        pose = { x:(portrait?90:76)+failed.offset, y:1-launch+failed.y,
+          bank:failed.bank, depth:failed.scale };
+      }
+      if (still) pose = { x:lane, y:.24, bank:0, depth:1 };
+      const { x, y, bank } = pose;
       css.setProperty('--space-stars',String(smooth((progress-.085)/.18)));
       css.setProperty('--stars-y',(scenery*1140+capture*360)+'px');
       css.setProperty('--near-y',(scenery*2680+capture*870)+'px');
       css.setProperty('--dark',String(.06+.94*smooth(progress/.72)));
       css.setProperty('--sky-in',String(smooth((launch-.05)/.75)));
       css.setProperty('--seam',Math.max(0,30*(1-smooth((launch-.55)/.45)))+'%');
-      const clearOfClouds = smooth((lift-.07-.18*turn)/.12);
-      const visibility = clearOfClouds*(1-smooth((phase-.88)/.11));
+      const clearOfClouds = smooth((lift-.07-.08*turn)/(.12+.15*turn));
+      // The foreground billows drift by -9% of the hero's offset. Fade
+      // inside their volume before the model can peek out below the bank.
+      const screenY = y+launch-1;
+      const veil = smooth((.25+.91*launch-screenY)/.15);
+      // Once a falling wing has crossed the cloud layer, another upward
+      // gesture cannot uncover it or carry it through the scrapbook.
+      if (state !== 'FALLING') fallVisibility = 1;
+      else fallVisibility = Math.min(fallVisibility,veil);
+      const skyVisibility = 1-smooth((bottom/height-.95)/.4);
+      const visibility = failed ? failed.visible*Math.min(veil,fallVisibility)*skyVisibility
+        : clearOfClouds*(1-smooth((phase-.88)/.11))*(1-turn*(1-veil));
+      if (visibility > 0) {
+        fly?.({progress:flight,bank,still,capture:dive,launch:lift,turn:signedTurn,
+          release:path.release,separation,stall:failed});
+      }
       css.setProperty('--visible',String(visibility));
       css.setProperty('--thrust',String(still?0:(separation>0 || turn>0?0:1-smooth((flight-.20)/.025))+arc));
       css.setProperty('--ship-x',x+'%');
       css.setProperty('--ship-y',y*100+'%');
-      // Pull away behind the prints, then regain scale as the ship clears them.
-      const approach = smooth((lift-.06)/.94);
-      const depth = still ? 1 : .44 + (portrait?.87:1.05)*approach
-        - (portrait?.54:.75)*smooth((flight-.06)/.82);
-      css.setProperty('--depth',String(depth*(still ? 1 : pass.scale)*(1-.985*Math.pow(dive,1.65))));
+      css.setProperty('--depth',String(pose.depth*(1-.985*Math.pow(dive,1.65))));
       css.setProperty('--stretch',String(stretch));
       css.setProperty('--impact',String(impact));
       css.setProperty('--bank',bank+'deg');
-      css.setProperty('--turn',(-180*turn)+'deg');
+      css.setProperty('--turn',(-180*signedTurn)+'deg');
       css.setProperty('--sat',String(clamp((scenery-.21)/.22)));
       css.setProperty('--moon',String(clamp((scenery-.55)/.45)));
       css.setProperty('--apex-shift',(still?0:-32*(1-rise))+'%');
@@ -458,6 +493,7 @@ export default function SpaceZone() {
     reduce.addEventListener('change',update);
     measure();
     return ()=>{
+      clouds?.style.removeProperty('--wake');
       field?.style.removeProperty('--climb');
       field?.style.removeProperty('--shade');
       portal.removeEventListener('click',requestEntry);

@@ -105,7 +105,11 @@ function fallingPart(scene:Scene,part:Object3D,side:number){
   };
 }
 
-export type FlightPose = { turn: number; release: number; separation: number; progress: number; drift?: number; capture: number; launch: number; bank: number; still: boolean };
+export type FlightPose = {
+  turn: number; release: number; separation: number; progress: number;
+  capture: number; launch: number; bank: number; still: boolean;
+  drift?: number; stall?: { pitch: number; roll: number };
+};
 
 export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   if (signal.aborted) return;
@@ -154,10 +158,11 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   let pose: FlightPose = { turn:0, release:0, separation:0, progress:0, capture:0, launch:0, bank:0, still:true };
   function draw(now: number) {
     frame = 0;
-    const { progress:p, bank, still, capture, turn, release, separation } = pose;
+    const { progress:p, bank, still, capture, release, separation } = pose;
+    const turn = Math.abs(pose.turn);
     const dt = Math.min(.04, Math.max(.001,(now-previous)/1000));
     previous = now;
-    const air = still ? 0 : 1-ease(p,.09,.225);
+    const air = still || pose.stall ? 0 : (1-turn)*(1-ease(p,.09,.225));
     const t = now/1000;
     const gust = .68*Math.sin(t*17+p*29)+.38*Math.sin(t*31)+.22*Math.sin(t*52);
     const load = energy*air;
@@ -188,16 +193,21 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
     model.scene.position.set(0,-1.25*clearance,-7.8-4*clearance);
     // Pitch into an unpowered glide once the external tank is clear.
     // The final capture takes over again near the event horizon.
-    const glide = ease(p,.24,.45)*clearance*(1-capture);
+    const glide = Math.max(ease(p,.24,.45),turn*.78)*clearance*(1-capture);
     const pitch = .13+.49*glide - capture*1.34 + .024*load*Math.cos(t*23);
-    const axial = .16*ease(p,.32,.48) + bank*(.014-.008*glide) - .38*glide + .76*Math.sin(turn*Math.PI);
-    pivot.rotation.set(pitch, axial+roll, turn*Math.PI, 'ZXY');
+    const axial = .16*ease(p,.32,.48) + bank*(.014-.008*glide) - .38*glide + .76*Math.sin(pose.turn*Math.PI);
+    pivot.rotation.set(pitch, axial+roll, pose.turn*Math.PI, 'ZXY');
     pivot.scale.setScalar(1+clearance*.37);
     pivot.position.set(0, load*(.45*Math.sin(t*27)+.18*Math.sin(t*46)),0);
     const power = still ? 0 : (separation > 0 || turn > 0 ? 0 : 1-ease(p,.20,.225))+Math.sin(capture*Math.PI);
     jets.visible = power>0;
     for (const jet of jets.children) {
       jet.scale.z = power*(17 + load*1.8*Math.sin(t*39));
+    }
+    if (pose.stall) {
+      // Screen-space heading comes from the host. Tilt about the wings
+      // and fuselage independently as the orbiter runs out of lift.
+      pivot.rotation.set(pose.stall.pitch,pose.stall.roll,0,'ZXY');
     }
     if(pose.drift!==undefined) {
       const d=pose.drift;
@@ -224,6 +234,7 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   return (next: FlightPose) => {
     const delta = Math.abs(next.progress-pose.progress) + .12*Math.abs(next.launch-pose.launch);
     if (previous && !delta && pose.drift===next.drift && next.capture===pose.capture &&
+        pose.stall?.pitch===next.stall?.pitch && pose.stall?.roll===next.stall?.roll &&
         pose.bank===next.bank && next.still===pose.still && pose.turn===next.turn &&
         pose.release===next.release && pose.separation===next.separation) return;
     energy = Math.min(1,energy+delta*38);

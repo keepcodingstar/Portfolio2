@@ -1,7 +1,7 @@
 // Run with node --test scripts/test-flight.mjs (Node 24).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createFlightPath, orbitalTrack, portalPass, storyPass } from '../components/zones/flightPath.ts';
+import { createFlightPath, orbitalTrack, portalPass, returnPass, storyPass } from '../components/zones/flightPath.ts';
 
 function flight() {
   const advance = createFlightPath();
@@ -113,5 +113,158 @@ test('the final turn flows into the warp and converges on the portal centre', ()
       last = next;
     }
     assert.ok(Math.abs(last.x-50) < .001 && Math.abs(last.y-.11) < .001);
+  }
+});
+
+test('first flight stages each component once and settles in orbit', () => {
+  const fly = flight();
+  assert.equal(fly(0,0).state,'READY');
+  assert.equal(fly(.58,0,0,50).state,'LAUNCHING');
+  assert.equal(fly(1.3,.04,0,60).state,'ASCENDING');
+  const srb = fly(1.9,.13,0,30);
+  assert.ok(srb.release > 0 && srb.release < 1);
+  assert.equal(srb.separation,0);
+  const tank = fly(2.8,.24,0,40);
+  assert.ok(tank.release > srb.release);
+  assert.ok(tank.separation > 0 && tank.separation < 1);
+  const orbit = fly(3.2,.33,0,140);
+  assert.equal(orbit.state,'ORBITING');
+  assert.equal(orbit.release,1);
+  assert.equal(orbit.separation,1);
+  assert.equal(orbit.animating,false);
+});
+
+function afterLanding() {
+  const advance = createFlightPath();
+  advance(0,0,0,0,false);
+  for (let t=16;t<=1200;t+=16) advance(4,.51,0,t,false);
+  let last = 4;
+  let state;
+  for (let t=1216;t<=3600;t+=16) {
+    state = advance(0,0,0,t,false);
+    assert.ok(state.altitude <= last && state.altitude >= 0);
+    last = state.altitude;
+  }
+  assert.equal(state.state,'GROUNDED');
+  assert.equal(state.animating,false);
+  return (ms,target=.25,still=false) => advance(target,Math.max(0,Math.min(1,(target-1)/6)),
+    target >= 8 ? 1 : 0,4000+ms,still);
+}
+
+test('failed launch decelerates, hangs, then pitches into an accelerating fall', () => {
+  const fly = afterLanding();
+  const poses = [0,300,600,900,1200,1330,1540,1760,1960,2160,2360].map(t=>fly(t));
+  const y = poses.map(p=>p.failed.y);
+  assert.ok(y[0]-y[5] > .25 && y[0]-y[5] < .35);
+  for (let i=1;i<4;i++) {
+    assert.ok(y[i] > y[i+1]);
+    assert.ok(y[i-1]-y[i] > y[i]-y[i+1]);
+  }
+  assert.equal(y[5],y[6]);
+  assert.equal(poses[6].state,'FAILED_LAUNCH');
+  assert.equal(poses[7].state,'FALLING');
+  assert.ok(poses[10].failed.bank < -135);
+  for (let i=8;i<10;i++) assert.ok(y[i+1]-y[i] > y[i]-y[i-1]);
+  for (const p of poses) {
+    assert.equal(p.release,1);
+    assert.equal(p.separation,1);
+    assert.equal(p.animating,true);
+    assert.equal(p.captured,false);
+  }
+  assert.equal(fly(3100).state,'GROUNDED');
+});
+
+test('trackpad noise, direction, frame cadence and portal scrolling cannot scrub or restart a failure', () => {
+  const normal = afterLanding(), fling = afterLanding();
+  for (const t of [-300,-200,-100]) assert.equal(fling(t,.08).state,'GROUNDED');
+  normal(0); fling(0);
+  for (const [t,target] of [[90,.6],[455,8],[760,0],[1290,5],[1550,.2],[1840,8],[2210,0],[2680,3]]) {
+    for (let step=t-60;step<t;step+=10) normal(step);
+    assert.deepEqual(fling(t,target),normal(t));
+  }
+  for (const [t,target] of [[3500,8],[3800,.5],[4300,.23],[4550,.17],[4780,.3]]) {
+    const p = fling(t,target);
+    assert.equal(p.state,'GROUNDED');
+    assert.equal(p.animating,false);
+    assert.equal(p.captured,false);
+  }
+  fling(5000,0);
+  assert.equal(fling(5400,.25).state,'FAILED_LAUNCH');
+});
+
+test('a fast return followed by another fling commits to landing before any retry', () => {
+  const fly = flight();
+  fly(5,.6,0,80);
+  assert.equal(fly(0,0).state,'RETURNING');
+  const retry = fly(8,1,1,105);
+  assert.equal(retry.state,'FAILED_LAUNCH');
+  assert.equal(retry.captured,false);
+  assert.equal(fly(8,1,1,230).state,'GROUNDED');
+});
+
+test('reduced motion skips the stall and never restores spent hardware', () => {
+  const fly = afterLanding();
+  fly(0);
+  const skipped = fly(600,.35,true);
+  assert.equal(skipped.state,'GROUNDED');
+  assert.equal(skipped.animating,false);
+  assert.equal(skipped.failed,undefined);
+  assert.equal(fly(1000,8).captured,false);
+  const reduced = flight();
+  reduced(3,.3,0,1,true);
+  reduced(0,0,0,1,true);
+  const retry = reduced(4,.5,0,1,true);
+  assert.equal(retry.state,'GROUNDED');
+  assert.equal(retry.animating,false);
+  assert.equal(retry.separation,1);
+});
+
+test('a fresh document starts with a new stack after the previous one was consumed', () => {
+  const first = flight();
+  first(3,.3,0,60);
+  const warp = first(8,1,1,35);
+  assert.ok(warp.phase > 0 && warp.phase < 1);
+  assert.equal(warp.state,'CONSUMED');
+  assert.equal(first(0,0,0,160).state,'CONSUMED');
+  assert.equal(first(1,0).phase,1);
+  const next = flight()(.8,0,0,60);
+  assert.equal(next.state,'LAUNCHING');
+  assert.equal(next.release,0);
+  assert.equal(next.separation,0);
+});
+
+test('an early abort jettisons the entire stack before a powerless retry', () => {
+  const fly = flight();
+  fly(.83,0,0,60);
+  const abort = fly(.53,0,0,10);
+  assert.equal(abort.state,'RETURNING');
+  assert.ok(abort.release>0 && abort.separation>0);
+  assert.equal(fly(0,0,0,130).state,'GROUNDED');
+  const retry = fly(.45,0,0,10);
+  assert.equal(retry.state,'FAILED_LAUNCH');
+  assert.equal(retry.release,1);
+  assert.equal(retry.separation,1);
+});
+
+test('the return banks toward Earth from either side and stays inside the screen', () => {
+  for (const phone of [true,false]) {
+    for (const x of [11,93]) {
+      const start = { x, y:.28, bank:4, depth:1, altitude:5 };
+      const first = returnPass(start,5,0,.6,.25,phone);
+      assert.equal(first.x,x);
+      assert.equal(first.y,start.y);
+      assert.equal(first.side, x===11 ? -1 : 1);
+      let last = first;
+      for (let i=1;i<=150;i++) {
+        const turn = Math.min(1,i/45);
+        const descent = Math.max(0,(i-30)/120);
+        const next = returnPass(start,5*(1-descent),turn,.6*(1-descent),.25*(1-descent),phone);
+        assert.ok(next.y>.1 && next.y<.75);
+        assert.ok(next.x>0 && next.x<100);
+        assert.ok(Math.abs(next.x-last.x)<2);
+        last = next;
+      }
+      assert.equal(last.x,phone ? 92 : 76);
+    }
   }
 });
