@@ -231,12 +231,6 @@ function offset(memory: Memory, { desktop, phone }: { desktop: Offset; phone: Of
 
 const source = (file: string) => file.startsWith('/') ? file : '/journey/'+file;
 
-const pictures = memories.flatMap(memory => [
-  ...memory.prints.map(print => ({
-    src: source(print.file), title: print.alt, href: print.href, story: print.story ?? memory.detail ?? memory.text,
-  })),
-  ...(memory.extras ?? []),
-]);
 
 // A short, physical reaction instead of a lightbox. The class restarts the
 // keyframes on every press; reduced motion leaves the sticker still.
@@ -247,7 +241,7 @@ function play(event: React.MouseEvent<HTMLButtonElement>) {
   toy.classList.add('is-playing');
 }
 
-function Scrapbook({ open, openBook }: { open: OpenExhibit; openBook: () => void }) {
+function Scrapbook({ openBook }: { openBook: () => void }) {
   const layer = (front: boolean) => memories.map(memory => (
     <div key={memory.chapter} className="story-chapter">
       {front && <p className="story-note" style={anchor(memory)}>
@@ -261,12 +255,11 @@ function Scrapbook({ open, openBook }: { open: OpenExhibit; openBook: () => void
       </p>}
       {memory.prints.filter(print => !!print.front === front).map(print => (
         <div className="story-sticker" data-file={print.file} key={print.file} style={offset(memory, print, print.tilt)}>
-          <button className="paper" aria-label={'Enlarge '+print.alt}
-            onClick={() => open(pictures, pictures.findIndex(item=>item.title===print.alt))}>
+          <figure className="paper">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={source(print.file)} alt={print.alt} loading="lazy" decoding="async" />
-            <span>{print.caption}</span>
-          </button>
+            <figcaption>{print.caption}</figcaption>
+          </figure>
         </div>
       ))}
       {!front && memory.book && <div className="story-sticker" style={offset(memory, memory.book, -7)}>
@@ -568,7 +561,7 @@ export default function SpaceZone() {
             }}><span>{chapter}</span></button>)}
           </nav>
         </div>
-        <Scrapbook open={open} openBook={()=>setBookOpen(true)} />
+        <Scrapbook openBook={()=>setBookOpen(true)} />
       </div>
       {bookOpen && <Sketchbook close={() => setBookOpen(false)} />}
       {viewer && <Viewer {...viewer} onClose={()=>setViewer(undefined)}/>}

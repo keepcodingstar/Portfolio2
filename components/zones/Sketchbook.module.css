@@ -106,8 +106,6 @@
 }
 @media(prefers-reduced-motion:no-preference) {
   .launch {
-    transition:scale .32s var(--ease-out),rotate .32s var(--ease-out);
     transform:perspective(950px) translate3d(calc(var(--lift)*22vw),calc(var(--lift)*-34lvh),0) rotateY(calc(var(--lift)*38deg));
   }
-  .launch:is(:hover,:focus-visible) {scale:1.06;rotate:5deg}
 }
