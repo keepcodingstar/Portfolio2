@@ -1,140 +1,17 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import Image from 'next/image';
-import { gsap } from 'gsap';
-import { Draggable } from 'gsap/Draggable';
-import { InertiaPlugin } from 'gsap/InertiaPlugin';
+import { useEffect, useRef, useState } from 'react';
+import TopBlackHole from '@/components/TopBlackHole';
+import { scrollToPosition } from '@/components/SmoothScroll';
+import InfiniteArchive, { Viewer, type OpenExhibit } from './InfiniteArchive';
+import type { Exhibit } from './archive';
+import Corridor from './Corridor';
+import Sketchbook, { BookCover } from './Sketchbook';
+import bookStyles from './Sketchbook.module.css';
+import type { FlightPose } from './shuttle';
+import { createFlightPath, orbitalTrack, portalPass, storyPass } from './flightPath';
 import LinkedInCarousel, { type LinkedInPost } from '@/components/LinkedInCarousel';
 
-gsap.registerPlugin(Draggable, InertiaPlugin);
-
-/**
- * The apex of the journey — reached by scrolling UP from the sky. This is the
- * personal intro that lives BEYOND the default product-design work: who Sameer is
- * off the clock — innovation-driven, writing code, building things, turning up to
- * competitions and sessions.
- *
- * This zone is a SCRAPBOOK. It abandons the centred .zone scaffold and lays the
- * field out like a hand-made collage page on warm grey paper: a dense, deliberately
- * OVERLAPPING cluster of photo prints on the right (each a tilted white-matte print
- * pinned with tape, threaded by hand-drawn marker), and a clean manifesto
- * column on the left with generous negative space. The charm is the human layer —
- * sky-blue handwritten captions and scribble doodles.
- *
- * The copy stays anchored; prints float gently and coast when dragged and released.
- * Reduced motion / small screens collapse the scatter into a plain readable column.
- *
- * Everything here is REAL: the Virgio hackathon (won), a design session, FONTOBER
- * 2025 (Top 21), and the Myntra design conference. Captions are factual.
- */
-
-type Print = {
-  src: string;
-  alt: string;
-  /** intrinsic pixel width of the source image (for next/image aspect + srcset) */
-  iw: number;
-  /** intrinsic pixel height of the source image */
-  ih: number;
-  /** handwritten note pinned to the print */
-  note: string;
-  /** mono kicker under the note */
-  kind: string;
-  /** width of the print */
-  w: string;
-  /** base tilt in degrees */
-  rot: number;
-  /** position within the page, in % */
-  top: string;
-  left: string;
-  /** stack order inside the cluster */
-  z: number;
-  /** corner that gets a strip of tape: tl | tr | bl | br | none */
-  tape?: 'tl' | 'tr' | 'bl' | 'br';
-  /** where the note sits relative to the print */
-  notePos?: 'below' | 'right' | 'left' | 'above';
-};
-
-const PRINTS: Print[] = [
-  {
-    src: '/sessions/fontober.png',
-    alt: 'Sameer at FONTOBER 2025, the Designare font festival',
-    iw: 2000,
-    ih: 1125,
-    note: 'top 21 — fontober ’25',
-    kind: 'Designare',
-    w: 'clamp(12rem, 16vw, 15rem)',
-    rot: -2.5,
-    top: '6%',
-    left: '71%',
-    z: 3,
-    tape: 'br',
-    notePos: 'below',
-  },
-  {
-    src: '/sessions/virgio-hackathon.png',
-    alt: 'Sameer heads-down building a project at the Virgio hackathon',
-    iw: 1280,
-    ih: 1919,
-    note: 'built it. won it.',
-    kind: 'Virgio Hackathon',
-    w: 'clamp(12rem, 17vw, 15.5rem)',
-    rot: 3.5,
-    top: '52%',
-    left: '41%',
-    z: 2,
-    tape: 'tl',
-    notePos: 'right',
-  },
-  {
-    src: '/sessions/design-session.png',
-    alt: 'Sameer talking through an idea over his laptop at a design session',
-    iw: 2000,
-    ih: 1333,
-    note: 'always in the room',
-    kind: 'Design session',
-    w: 'clamp(10rem, 13vw, 12.5rem)',
-    rot: 5,
-    top: '58%',
-    left: '72%',
-    z: 5,
-    tape: 'tr',
-    notePos: 'below',
-  },
-  {
-    src: '/sessions/myx-2025.png',
-    alt: 'Sameer at MYX, the Myntra design conference',
-    iw: 800,
-    ih: 533,
-    note: 'myntra design conf',
-    kind: 'MYX 2025',
-    w: 'clamp(11rem, 15vw, 14.5rem)',
-    rot: -3,
-    top: '88%',
-    left: '58%',
-    z: 1,
-    tape: 'tl',
-    notePos: 'below',
-  },
-];
-
-/* small marker doodles, hand-placed across the page (top/left %, base tilt) */
-type Doodle = { kind: 'star' | 'flower' | 'arrow' | 'squiggle'; top: string; left: string; rot: number; size: string };
-const DOODLES: Doodle[] = [
-  { kind: 'star', top: '3%', left: '63%', rot: -8, size: '2.2rem' },
-  { kind: 'flower', top: '36%', left: '59%', rot: 6, size: '2.7rem' },
-  { kind: 'arrow', top: '44%', left: '84%', rot: 26, size: '2.8rem' },
-  { kind: 'squiggle', top: '64%', left: '96%', rot: -3, size: '3.4rem' },
-  { kind: 'star', top: '72%', left: '83%', rot: 12, size: '1.6rem' },
-];
-
-/* Flip to `false` to hide the LinkedIn carousel. */
-const SHOW_LINKEDIN = true;
-
-/* LinkedIn posts shown in the carousel. `height` is the embed's native height
-   (from the iframe snippet LinkedIn gives you) so each card fits its post
-   exactly — no inner scrollbar. Each entry also has a local preview so the
-   content remains readable when LinkedIn is slow or blocks an embed. */
 const LINKEDIN_POSTS: LinkedInPost[] = [
   {
     src: 'https://www.linkedin.com/embed/feed/update/urn:li:share:7443376111138471937?collapsed=1', height: 670,
@@ -168,306 +45,462 @@ const LINKEDIN_POSTS: LinkedInPost[] = [
   },
 ];
 
-function DoodleSvg({ kind }: { kind: Doodle['kind'] }) {
-  switch (kind) {
-    case 'star':
-      return (
-        <svg viewBox="0 0 48 48" aria-hidden>
-          <path d="M24 3c2 9 6 13 19 16-13 3-17 7-19 16-2-9-6-13-19-16 13-3 17-7 19-16Z" />
-        </svg>
-      );
-    case 'flower':
-      return (
-        <svg viewBox="0 0 48 48" aria-hidden>
-          <path d="M24 1c2.5 14 7.5 19 22 22-14.5 3-19.5 8-22 23-2.5-15-7.5-20-22-23 14.5-3 19.5-8 22-22Z" />
-        </svg>
-      );
-    case 'arrow':
-      return (
-        <svg viewBox="0 0 48 48" aria-hidden>
-          <path d="M5 30c12-6 24-12 36-22M41 8l-1 12M41 8 29 9" />
-        </svg>
-      );
-    case 'squiggle':
-      return (
-        <svg viewBox="0 0 80 24" aria-hidden>
-          <path d="M3 13c8-7 16 6 24 0s16 6 24 0 16 5 24 0" />
-        </svg>
-      );
-  }
+// Positions are on a single strip of paper. Altitude increases towards the
+// top, with separate art direction for wide and narrow windows.
+type Placement = readonly [center: number, altitude: number, width: number];
+type Print = {
+  file: string;
+  alt: string;
+  desktop: Placement;
+  phone: Placement;
+  tilt: number;
+  caption: string;
+  href?: string;
+  story?: string;
+};
+type Memory = {
+  chapter: string;
+  text: string;
+  desktop: Placement;
+  phone: Placement;
+  prints: Print[];
+  detail?: string;
+  extras?: Exhibit[];
+  logo?: string;
+  book?: { desktop: Placement; phone: Placement };
+  link?: { label: string; href: string };
+};
+
+const memories: Memory[] = [
+  {
+    chapter: 'VIT Vellore', logo: 'vit.webp',
+    detail: 'I was studying Information Technology at VIT Vellore when a designathon got me curious about design.',
+    text: 'I did my BTech in IT at VIT Vellore. A designathon there sparked my interest in design.',
+    desktop: [22, 0, 29], phone: [54, 0, 71],
+    prints: [
+      { caption: 'That’s me', file: 'portrait.jpg', alt: 'Sameer Kapil', desktop: [51, .04, 18], phone: [55, .40, 37], tilt: 5 },
+    ],
+  },
+  {
+    chapter: 'Vinnovate IT', logo: 'vinnovate.svg',
+    text: 'So I joined Vinnovate IT, a student club. I made poster after poster and eventually became its UI/UX Head.',
+    desktop: [48, .90, 29], phone: [55, .86, 76],
+    prints: [
+      { caption: 'User research', file: 'daily-news.jpg', alt: 'Me conducting very serious user research', desktop: [18, .92, 17], phone: [56, 1.32, 35], tilt: -7,
+        story: 'Sample size of one. I interviewed myself and, surprisingly, we agreed on everything.' },
+    ],
+    extras: [
+      { src: '/journey/vinnovate.svg', title: 'UI/UX Head at Vinnovate IT', story: 'I made posters and graphics for the core committee. As a board member, I taught UX and mentored new designers.' },
+    ],
+  },
+  {
+    chapter: 'My sketchbook',
+    text: 'After my BTech, I decided to pursue design. I learned to sketch for the entrance exams.',
+    desktop: [21, 1.87, 28], phone: [55, 1.83, 71],
+    book: { desktop: [49, 1.85, 19], phone: [55, 2.31, 44] },
+    prints: [],
+  },
+  {
+    chapter: 'NextLeap',
+    detail: 'NextLeap’s Product Design Fellowship helped me land my first UX job.',
+    text: 'I didn’t get into MDes. So I joined NextLeap’s product design fellowship and finished as a Top Fellow.',
+    desktop: [46, 2.77, 29], phone: [56, 2.82, 72],
+    prints: [
+      { caption: 'Top Fellow', file: 'fellow.webp', alt: 'NextLeap Top Fellow', desktop: [15, 2.79, 15], phone: [41, 3.3, 39], tilt: -6 },
+      { caption: 'A little pause', file: 'cafe.jpg', alt: 'Sameer at a café', desktop: [23, 2.41, 12], phone: [72, 3.22, 31], tilt: 8 },
+    ],
+  },
+  {
+    chapter: 'VIRGIO', logo: 'virgio.svg',
+    text: 'That’s how I landed my internship at VIRGIO. My very first project went viral.',
+    desktop: [23, 3.94, 31], phone: [56, 3.79, 72],
+    prints: [
+      { caption: 'Checkout', file: '/work/checkout/thumb.jpg', alt: 'Bringing checkout in-house', desktop: [17, 3.41, 21], phone: [44, 4.23, 42], tilt: -7,
+        story: 'A sale exposed a bottleneck at checkout. I redesigned how shoppers choose an address and pay.' },
+      { caption: 'Payment flows', file: '/work/checkout/payment-desktop.png', alt: 'VIRGIO payment flows', desktop: [34, 3.36, 16], phone: [73, 4.32, 36], tilt: 8 },
+      { caption: 'First days at VIRGIO', file: 'virgio-desk.jpg', alt: 'At my desk when I joined VIRGIO', desktop: [48, 3.67, 15], phone: [41, 4.60, 32], tilt: -6,
+        story: 'For my first project, I designed a little receipt that showed shoppers what went into the price of a garment.' },
+      { caption: 'High Ownership', file: '/assets/linkedin/7389905231989485568.webp', alt: 'My High Ownership Award at VIRGIO', desktop: [55, 4.22, 14], phone: [71, 4.64, 33], tilt: 7,
+        story: 'I received VIRGIO’s High Ownership Award.', href: LINKEDIN_POSTS[3].url },
+    ],
+    extras: [{ src: '/journey/lift.jpg', title: 'In the lift' }],
+  },
+  {
+    chapter: 'Fair Pricing',
+    text: 'A shopper shared the price breakdown I designed. Their post crossed 500,000 views. Then we won Silver at DIGIES.',
+    detail: 'I designed a receipt that showed where every rupee went. Fair Pricing won Silver at DIGIES for Best E-commerce Design.',
+    desktop: [48, 5.08, 29], phone: [56, 5.16, 72],
+    prints: [
+      { caption: 'The breakdown', file: '/work/fair-pricing/widget-v2.png', alt: 'An early Fair Pricing design', desktop: [17, 4.81, 17], phone: [46, 5.50, 32], tilt: -8 },
+      { caption: 'We won Silver!', file: '/work/fair-pricing/award-digies.jpg', alt: 'The Silver DIGIES trophy', href: LINKEDIN_POSTS[0].url, desktop: [24, 5.28, 14], phone: [71, 5.72, 34], tilt: 7 },
+      { caption: '551.9K views', file: '/work/fair-pricing/viral-tweet.jpg', alt: 'The shopper’s post', desktop: [12, 5.27, 14], phone: [38, 5.81, 34], tilt: -6,
+        story: '“Love this. Makes me trust the brand more.” A shopper posted our price breakdown alongside the garment. Their post reached 551,900 views.' },
+    ],
+  },
+  {
+    chapter: 'Hackathon',
+    detail: 'I was nervous about entering. Mum encouraged me to give it a shot. My team built an AI stylist and we won.',
+    text: 'I love trying out new ideas. At VIRGIO’s hackathon, my team built an AI stylist and won.',
+    desktop: [23, 5.98, 31], phone: [58, 6.14, 66],
+    prints: [
+      { caption: 'Hackathon day!', file: 'hackathon.webp', alt: 'Our winning project at the VIRGIO hackathon', href: 'https://www.linkedin.com/feed/update/urn:li:activity:7353036059775029248/', desktop: [51, 5.96, 19], phone: [55, 6.62, 45], tilt: -5 },
+    ],
+  },
+  {
+    chapter: 'Building at VIRGIO',
+    text: 'Countless projects later, I’m a product designer at VIRGIO. I even wrote code for Strings, our community platform.',
+    desktop: [36, 7.13, 34], phone: [55, 7.12, 71],
+    link: { href: 'https://www.linkedin.com/feed/update/urn:li:activity:7500144431136665601/', label: 'See Strings ↗' },
+    prints: [
+      { caption: 'Econic Fair', file: '/work/econic/redesign/recap-final.webp', alt: 'The Econic Fair recap', desktop: [49, 6.53, 18], phone: [42, 7.54, 41], tilt: -8,
+        story: 'I built the recap page with Claude Code. My favourite detail was the little stain each bubble left behind when you popped it. Our engineers helped me get it live.', href: LINKEDIN_POSTS[1].url },
+      { caption: 'My Figma plugin', file: '/assets/linkedin/7469722987051630593.webp', alt: 'Automating a repetitive Figma task', desktop: [16, 6.61, 16], phone: [69, 7.66, 39], tilt: 7,
+        story: 'I caught myself repeating the same steps in Figma, so I made a plugin to do them for me.', href: LINKEDIN_POSTS[2].url },
+      { caption: 'The fair', file: '/work/econic/thumb-fair-25.webp', alt: 'VIRGIO’s Econic Fair', desktop: [31, 6.51, 16], phone: [55, 7.42, 26], tilt: 6,
+        story: 'I love exploring new ideas. At VIRGIO, that’s taken me from designing the fair to building the recap page.' },
+    ],
+  },
+  {
+    chapter: 'The podcast',
+    extras: [{ src: '/journey/studio-chair.jpg', title: 'Before we hit record' }],
+    text: 'NextLeap invited me back to tell other fellows how I got that first job.',
+    desktop: [21, 8.06, 27], phone: [56, 8.19, 70],
+    link: { href: 'https://www.youtube.com/watch?v=RpjpdOSCeds', label: 'Watch the podcast ↗' },
+    prints: [
+      { caption: 'Mic check', file: 'mic-full.jpg', alt: 'Microphone at the recording studio', desktop: [56, 7.64, 14], phone: [34, 8.68, 25], tilt: -12 },
+      { caption: 'The studio', file: 'studio.jpg', alt: 'Recording set with softbox lights', desktop: [43, 7.76, 14], phone: [59, 8.81, 38], tilt: 6 },
+      { caption: 'Back at NextLeap', file: 'podcast.webp', alt: 'Sameer on the NextLeap Alumni Podcast', desktop: [50, 8.29, 23], phone: [64, 8.53, 54], tilt: 4 },
+    ],
+  },
+  {
+    chapter: 'Community',
+    extras: [{ src: '/journey/session.webp', title: 'Sharing ideas at a design session' }],
+    text: 'In Bengaluru, I started meeting other designers at events like Designare.',
+    desktop: [46, 9.16, 33], phone: [57, 9.11, 72],
+    prints: [
+      { caption: 'Talking design', file: 'discussion.webp', alt: 'Design discussion', desktop: [13, 8.68, 13], phone: [34, 9.57, 28], tilt: -9 },
+      { caption: 'At Myntra', file: 'myntra.webp', alt: 'Myntra design conference', desktop: [24, 8.66, 14], phone: [68, 9.56, 42], tilt: 9 },
+      { caption: 'Designare', file: 'designare.jpg', alt: 'With a fellow designer at Designare in Bengaluru', desktop: [16, 9.18, 21], phone: [40, 9.99, 45], tilt: -5 },
+      { caption: 'Top 21!', file: 'fontober.webp', alt: 'My lettering made the top 21 at Fontober', desktop: [40, 9.65, 17], phone: [76, 9.81, 37], tilt: 7 },
+    ],
+  },
+  {
+    chapter: 'Side projects',
+    link: { href: 'https://www.linkedin.com/feed/update/urn:li:activity:7515396920731791360/', label: 'See Winter ARC ↗' },
+    detail: 'I built a racing game in a couple of days for Fun Friday at VIRGIO. Then I got to play it with the people I made it for.',
+    text: 'The builder in me never switched off. I made Winter ARC to track my habits and NIGHTGRID to race my teammates.',
+    desktop: [22, 10.25, 31], phone: [55, 10.54, 76],
+    prints: [
+      { caption: 'NIGHTGRID', file: 'race.jpg', alt: 'NIGHTGRID gameplay', href: 'https://www.linkedin.com/feed/update/urn:li:activity:7531629000817991680/', desktop: [51, 10.28, 24], phone: [56, 10.88, 61], tilt: -5 },
+      { caption: 'Light study', file: 'laser.jpg', alt: 'LaserFlow experiment', story: 'An experiment with light and motion for this portfolio.', desktop: [17, 9.63, 16], phone: [32, 10.97, 24], tilt: 7 },
+    ],
+  },
+];
+
+function position({ desktop, phone }: Pick<Memory, 'desktop' | 'phone'>) {
+  const [x, y, w] = desktop;
+  const [mx, my, mw] = phone;
+  return {
+    '--x': x+'%', '--altitude': y, '--w': w,
+    '--mx': (100-mx)+'%', '--mobile-altitude': my, '--mw': mw,
+  } as React.CSSProperties;
 }
 
+const pictures = memories.flatMap(memory => [
+  ...memory.prints.map(print => ({
+    src: print.file.startsWith('/') ? print.file : '/journey/'+print.file,
+    title: print.alt, href: print.href, story: print.story ?? memory.detail ?? memory.text,
+  })),
+  ...(memory.extras ?? []),
+]);
+
+function Scrapbook({ open }: {open: OpenExhibit}) {
+  const [bookOpen, setBookOpen] = useState(false);
+  return <>
+    <div className="scrapbook">
+      <h2 className="sr-only">My journey</h2>
+      {memories.map((memory, index) => (
+        <div key={memory.chapter}>
+          <p className="story-note" style={position(memory)}>
+            <span className="chapter">{String(index+1).padStart(2,'0')} &nbsp; / &nbsp; {memory.logo
+              ? <span role="img" aria-label={memory.chapter} className="chapter-logo" data-logo={memory.logo}
+                  style={{backgroundImage: 'url(/journey/'+memory.logo+')'}} />
+              : memory.chapter}</span>
+            {memory.text}
+            {memory.book && <button className={bookStyles.link} onClick={() => setBookOpen(true)}>Open sketchbook ↗</button>}
+            {memory.link && <a href={memory.link.href} target="_blank" rel="noopener noreferrer">{memory.link.label}</a>}
+          </p>
+          {memory.prints.map(print => (
+            <div className="story-sticker" data-file={print.file} key={print.file}
+              style={{ ...position(print), '--angle': print.tilt+'deg' } as React.CSSProperties}>
+              <button className="paper" aria-label={'Enlarge '+print.alt}
+                onClick={() => open(pictures, pictures.findIndex(item=>item.title===print.alt))}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={print.file.startsWith('/') ? print.file : '/journey/'+print.file} alt={print.alt} loading="lazy" decoding="async" />
+                <span>{print.caption}</span>
+              </button>
+            </div>
+          ))}
+          {memory.book && <div className="story-sticker"
+            style={{ ...position(memory.book), '--angle': '-7deg' } as React.CSSProperties}>
+            <button className={bookStyles.launch} aria-label="Open sketchbook cover" onClick={() => setBookOpen(true)}>
+              <BookCover />
+            </button>
+          </div>}
+        </div>
+      ))}
+    </div>
+    {bookOpen && <Sketchbook close={() => setBookOpen(false)} />}
+  </>;
+}
+
+const clamp = (n: number) => Math.max(0, Math.min(1,n));
+const smooth = (v: number) => { const x=clamp(v); return x*x*(3-2*x); };
+
 export default function SpaceZone() {
-  const root = useRef<HTMLElement>(null);
-
+  const [viewer,setViewer] = useState<{items: Exhibit[];start:number}>();
+  const open: OpenExhibit = (items,start) => setViewer({items,start});
+  const [corridor,setCorridor] = useState(false);
+  const [nearHole,setNearHole] = useState(false);
+  const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const mm = gsap.matchMedia();
-    mm.add(
-      {
-        reduce: '(prefers-reduced-motion: reduce)',
-        ok: '(prefers-reduced-motion: no-preference)',
-        fine: '(pointer: fine)',
-        wide: '(min-width: 1025px)',
-      },
-      (ctx) => {
-        const frags = gsap.utils.toArray<HTMLElement>('.frag:not(.scrap-copy)');
-        const cond = ctx.conditions!;
+    const strip = rail.current!;
+    const stage = strip.querySelector<HTMLElement>('.story-stage')!;
+    const plane = strip.querySelector<HTMLElement>('.scrapbook')!;
+    const prints = Array.from(plane.querySelectorAll<HTMLElement>('.story-sticker'), node => ({
+      node, altitude: 0, placed: false, press: 0,
+    }));
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const notes = Array.from(plane.querySelectorAll<HTMLElement>('.story-note'));
+    const timeline = stage.querySelector<HTMLElement>('.story-timeline')!;
+    const portal = stage.querySelector<HTMLButtonElement>('.bh-caution')!;
+    const stops = timeline.querySelectorAll('button');
+    let altitudes: number[] = [];
+    let last = -1;
+    const clouds = document.querySelector<HTMLElement>('.sky-cloud-bank');
+    const field = document.querySelector<HTMLElement>('.cloudfield');
+    const ship = stage.querySelector<HTMLElement>('.rocket')!;
+    const controller = new AbortController();
+    let fly: ((pose: FlightPose) => void) | undefined;
+    const near = new IntersectionObserver(([entry])=>{
+      if (!entry.isIntersecting) return;
+      near.disconnect();
+      import('./shuttle').then(({mountShuttle})=>mountShuttle(ship,controller.signal))
+        .then(render=>{ if (!controller.signal.aborted) { fly=render; update(); } })
+        .catch(()=>{ /* Use the illustrated shuttle if WebGL is unavailable. */ });
+    },{rootMargin:'500px'});
+    near.observe(strip);
+    let frame = 0;
+    let width = 0;
+    let height = 0;
+    let length = 0;
+    const hole = stage.querySelector<HTMLElement>('.bh-stage')!;
+    let holeY = 0;
+    let origin = 0;
+    let step = 1;
+    let portrait = false;
+    function measure() {
+      width = stage.clientWidth;
+      height = stage.clientHeight;
+      length = strip.offsetHeight;
+      portrait = matchMedia('(max-width:699px) and (orientation:portrait)').matches;
+      holeY = hole.offsetHeight * (width <= 1024 ? .20 : .08) / height;
+      // Read the layout's bottom anchors once per resize, independent of
+      // text wrapping, the print's tilt and its entrance animation.
+      origin = parseFloat(getComputedStyle(notes[0]).bottom);
+      const layout = portrait ? 'phone' : 'desktop';
+      const lastNote = notes.length - 1;
+      step = (parseFloat(getComputedStyle(notes[lastNote]).bottom) - origin) / memories[lastNote][layout][1];
+      altitudes = notes.map(note => length - note.offsetTop - note.offsetHeight/2);
+      for (const print of prints) print.altitude = length - print.node.offsetTop;
+      update();
+    }
 
-        // lock each fragment's base tilt through GSAP so drift can add to it
-        frags.forEach((el) => {
-          gsap.set(el, { rotation: Number(el.dataset.rot ?? 0) });
-        });
+    let inRange = false;
+    const advance = createFlightPath();
+    let pendingEntry=false;
+    let lastApproach = 1;
+    function requestEntry(event:MouseEvent) {
+      if (!reduce.matches && ship.dataset.diving==='true') {
+        // A fast click should still see the shuttle arrive before the page folds.
+        event.stopPropagation();
+        pendingEntry=true;
+      }
+    }
+    portal.addEventListener('click',requestEntry);
 
-        // the satellite: a slow flyby. It crosses the field left→right, slips
-        // fully out of view, then drifts back the other way (yoyo). A shallow
-        // vertical arc + fixed tilt keep it from reading as a flat conveyor.
-        // The section clips at overflow:hidden, so the wide travel never adds a
-        // scrollbar. Parked at a nice angle when motion is off.
-        const arm = root.current?.querySelector('.sat-arm');
-        const sat = root.current?.querySelector('.sat');
-        if (arm && sat) {
-          if (cond.reduce || !cond.wide) {
-            gsap.set(arm, { x: 0, y: 0 });
-            gsap.set(sat, { rotation: -14 });
-          } else {
-            const reach = window.innerWidth * 0.85;  // far enough to exit both edges
-            gsap.set(sat, { rotation: -14 });
-            gsap.fromTo(
-              arm,
-              { x: -reach, y: 28 },
-              { x: reach, y: -28, duration: 36, ease: 'sine.inOut', repeat: -1, yoyo: true },
-            );
-            gsap.to(sat, { yPercent: 5, duration: 8, ease: 'sine.inOut', repeat: -1, yoyo: true });
-          }
-        }
+    function paint() {
+      frame = 0;
+      const bottom = strip.getBoundingClientRect().bottom;
+      if (!height) return;
+      const showHole = bottom > length - .95*height && bottom < length+height;
+      if (showHole!==inRange) { inRange=showHole; setNearHole(showHole); }
+      const altitude = clamp(bottom/height);
+      field?.style.setProperty('--climb',String(smooth(altitude)));
+      field?.style.setProperty('--shade',String(smooth((bottom/height-.72)/.47)));
+      const still = reduce.matches;
+      const distance = Math.max(0,bottom-height);
+      const finale = height*(portrait ? .40 : .54);
+      const climb = Math.max(1,length-height-finale);
+      const progress = clamp(distance/climb);
+      const scenery = still ? 0 : progress;
+      const launch = altitude;
+      const capture = clamp((distance-climb)/finale);
+      const css = stage.style;
 
-        if (cond.reduce || !cond.wide) {
-          gsap.set('.frag', { autoAlpha: 1, scale: 1 });
-          gsap.set('.thread', { autoAlpha: cond.wide ? 1 : 0 });
-          return;
-        }
+      const path = advance(Math.max(0,bottom/height),progress,capture,performance.now(),still);
+      const { phase, turn, release, separation, captured } = path;
+      const diving = captured && phase < 1;
+      ship.dataset.diving = String(diving);
+      if (path.animating) update();
+      if (pendingEntry && phase === 1) { pendingEntry=false; setCorridor(true); }
+      const wake = still || captured ? 0 : smooth((path.altitude-.155)/.18);
+      clouds?.style.setProperty('--wake',String(wake));
+      if (bottom < 0) {
+        css.setProperty('--visible','0');
+        timeline.inert=true;
+        portal.disabled=true;
+        return;
+      }
 
-        // entrance: prints settle in like they're being pasted down; rotation is
-        // preserved (we never tween it here), so each keeps its locked tilt
-        gsap.set('.thread', { autoAlpha: 0 });
-        gsap
-          .timeline({ defaults: { ease: 'power3.out' }, delay: 0.15 })
-          .from(frags, {
-            autoAlpha: 0,
-            scale: 0.9,
-            duration: 0.9,
-            stagger: { each: 0.05, from: 'random' },
-          })
-          .to('.thread', { autoAlpha: 1, duration: 1.2 }, 0.4);
+      // Only the vehicle follows the turn. The scenery and timeline keep
+      // tracking the page, even after the shuttle has crossed the horizon.
+      // A fast fling can skip the entire approach. Complete that turn during
+      // the start of the warp instead of teleporting to the mouth of the hole.
+      if (!captured) lastApproach = (path.altitude*height-height-climb)/(.84*finale);
+      const entry = captured
+        ? 1 - (1-Math.max(-.55,lastApproach))*(1-smooth(phase/.32))
+        : lastApproach;
+      const approachHole = clamp(entry);
+      const traveled = height + climb + Math.min(0,entry)*.84*finale;
+      const flight = still ? 0 : clamp((traveled-height)/climb);
+      const lift = clamp(path.altitude);
+      const lane = portrait ? 88 : 72;
+      const dive = phase*phase;
+      const stretch = Math.sin(Math.PI*smooth((phase-.34)/.63));
+      const impact = Math.sin(Math.PI*smooth((phase-.78)/.22));
+      const rise = smooth(capture/.78);
+      const arc = Math.sin(Math.PI*dive);
+      const { heading, climbY } = orbitalTrack(path.altitude, flight, portrait, width < height);
+      const bankArc = Math.sin(turn*Math.PI);
+      const cloudY = .255 + .30*smooth(lift) + turn*.36*(1-smooth(lift));
+      const baseY = 1-launch + cloudY - climbY;
+      // Keep the flight on the same physical strip as the Polaroids. Its
+      // sticky layer sits beneath the paper so each pass occludes the hull.
+      const chapter = (traveled - (.555-climbY)*height - origin) / step;
+      const pass = storyPass(chapter, portrait, width/step);
+      const orbit = portalPass(
+        heading + (pass.x-heading)*pass.blend,
+        baseY + pass.heave*step/height,
+        -8 + (pass.bank+8)*pass.blend,
+        portrait, width/height, holeY, approachHole, dive,
+      );
+      const x = still ? lane : orbit.x - (portrait?3:4)*bankArc;
+      const y = still ? .24 : orbit.y;
+      const bank = still ? 0 : orbit.bank;
+      if (phase < 1) fly?.({progress:flight,bank,still,capture:dive,launch:lift,turn,release,separation});
+      css.setProperty('--space-stars',String(smooth((progress-.085)/.18)));
+      css.setProperty('--stars-y',(scenery*1140+capture*360)+'px');
+      css.setProperty('--near-y',(scenery*2680+capture*870)+'px');
+      css.setProperty('--dark',String(.06+.94*smooth(progress/.72)));
+      css.setProperty('--sky-in',String(smooth((launch-.05)/.75)));
+      css.setProperty('--seam',Math.max(0,30*(1-smooth((launch-.55)/.45)))+'%');
+      const clearOfClouds = smooth((lift-.07-.18*turn)/.12);
+      const visibility = clearOfClouds*(1-smooth((phase-.88)/.11));
+      css.setProperty('--visible',String(visibility));
+      css.setProperty('--thrust',String(still?0:(separation>0 || turn>0?0:1-smooth((flight-.20)/.025))+arc));
+      css.setProperty('--ship-x',x+'%');
+      css.setProperty('--ship-y',y*100+'%');
+      // Pull away behind the prints, then regain scale as the ship clears them.
+      const approach = smooth((lift-.06)/.94);
+      const depth = still ? 1 : .44 + (portrait?.87:1.05)*approach
+        - (portrait?.54:.75)*smooth((flight-.06)/.82);
+      css.setProperty('--depth',String(depth*(still ? 1 : pass.scale)*(1-.985*Math.pow(dive,1.65))));
+      css.setProperty('--stretch',String(stretch));
+      css.setProperty('--impact',String(impact));
+      css.setProperty('--bank',bank+'deg');
+      css.setProperty('--turn',(-180*turn)+'deg');
+      css.setProperty('--sat',String(clamp((scenery-.21)/.22)));
+      css.setProperty('--moon',String(clamp((scenery-.55)/.45)));
+      css.setProperty('--apex-shift',(still?0:-32*(1-rise))+'%');
 
-        const draggables: Draggable[] = [];
-        const scrap = root.current!.querySelector<HTMLElement>('.scrap')!;
-        const copy = root.current!.querySelector<HTMLElement>('.scrap-copy')!;
+      css.setProperty('--hole-size',String(still?1:.18+.82*smooth(capture/.9)));
+      css.setProperty('--hole-in',String(smooth(capture/.3)));
+      css.setProperty('--enter',String(smooth((capture-.69)/.26)));
+      portal.disabled=capture<.84;
+      timeline.inert=launch<.95 || capture>.18;
+      const nearest = altitudes.reduce((best,a,i) =>
+        Math.abs(bottom-a-height*.5)<Math.abs(bottom-altitudes[best]-height*.5)?i:best,0);
+      if (nearest!==last) {
+        stops[last]?.removeAttribute('aria-current');
+        stops[nearest].setAttribute('aria-current','step');
+        last=nearest;
+      }
 
-        // Keep the whole print (including its caption) in the collage's half of
-        // the page. Allow the existing lower prints to spill into the hero.
-        const boundsFor = (el: HTMLElement) => {
-          const note = el.querySelector<HTMLElement>('.print-note');
-          const width = Math.max(el.offsetWidth, note ? note.offsetLeft + note.offsetWidth : 0);
-          const height = Math.max(el.offsetHeight, note ? note.offsetTop + note.offsetHeight : 0);
-          const margin = 24; // room for the tilt and a few pixels of ambient float
-          return {
-            minX: Math.min(0, copy.offsetLeft + copy.offsetWidth + margin - el.offsetLeft),
-            maxX: Math.max(0, scrap.clientWidth - el.offsetLeft - width - margin),
-            minY: Math.min(0, margin - el.offsetTop),
-            maxY: Math.max(0, scrap.clientHeight - el.offsetTop - height - margin),
-          };
-        };
-
-        // Float uses percentages and tilt; dragging/inertia owns x/y. Keeping
-        // these separate lets each print coast without snapping to its old pin.
-        frags.forEach((el, i) => {
-          const float = gsap.to(el, {
-            yPercent: i % 2 === 0 ? -1.5 : 1.2,
-            xPercent: i % 3 === 0 ? -1 : 0.8,
-            rotation: `+=${i % 2 === 0 ? 0.45 : -0.4}`,
-            duration: 11 + (i % 5) * 1.2,
-            ease: 'sine.inOut',
-            repeat: -1,
-            yoyo: true,
-          });
-
-          if (cond.fine && el.matches('.print, .scrap-moon')) {
-            draggables.push(...Draggable.create(el, {
-              type: 'x,y',
-              bounds: boundsFor(el),
-              inertia: true,
-              throwResistance: 180,
-              minDuration: 1.8,
-              maxDuration: 6,
-              edgeResistance: 1,
-              overshootTolerance: 0,
-              minimumMovement: 4,
-              cursor: 'grab',
-              activeCursor: 'grabbing',
-              zIndexBoost: false,
-              onPressInit(this: Draggable) {
-                float.pause();
-                this.applyBounds(boundsFor(el));
-              },
-              onRelease() {
-                float.play();
-              },
-            }));
-          }
-        });
-
-        const updateBounds = () => draggables.forEach((drag) => {
-          drag.applyBounds(boundsFor(drag.target as HTMLElement));
-        });
-        window.addEventListener('resize', updateBounds);
-        return () => {
-          window.removeEventListener('resize', updateBounds);
-          draggables.forEach((drag) => drag.kill());
-        };
-      },
-      root,
-    );
-    return () => mm.revert();
-  }, []);
+      // The browser scrolls the entire scrapbook. Only the brief curl on
+      // first arrival is animated. Reversing never unpastes a landed print.
+      for (const print of prints) {
+        if (print.placed) continue;
+        const center = (bottom-print.altitude)/height;
+        const t = still ? 1 : smooth((center+.09)/.26);
+        if (t===print.press) continue;
+        print.node.style.setProperty('--press',String(t));
+        print.press=t;
+        print.placed=t===1;
+      }
+    }
+    function update(){ if(!frame) frame=requestAnimationFrame(paint); }
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    observer.observe(stage);
+    window.addEventListener('scroll',update,{passive:true});
+    window.addEventListener('resize',measure);
+    reduce.addEventListener('change',update);
+    measure();
+    return ()=>{
+      field?.style.removeProperty('--climb');
+      field?.style.removeProperty('--shade');
+      portal.removeEventListener('click',requestEntry);
+      controller.abort();
+      near.disconnect();
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll',update);
+      window.removeEventListener('resize',measure);
+      reduce.removeEventListener('change',update);
+    };
+  },[]);
 
   return (
-    <section id="zone-space" className="zone zone-space" ref={root} aria-labelledby="space-title">
-      {/* LINKEDIN — a draggable rail of embedded posts, sitting ABOVE the
-          scrapbook. Iframes lazy-load as they scroll into view. Hidden via
-          SHOW_LINKEDIN — flip the flag to remove. */}
-      {SHOW_LINKEDIN && (
-        <div className="space-projects" data-reveal>
-          <header className="space-projects-head">
-            <p className="space-eyebrow">
-              <span aria-hidden>&#8627;</span> Out loud, in public
-            </p>
-            <h3 className="display space-projects-title">
-              On <span className="hand-accent">LinkedIn</span>
-            </h3>
-          </header>
+    <section id="zone-space" aria-label="My journey">
+      <div className="story-rail" ref={rail}>
+        <div className="story-stage">
+          <div className="ascent" aria-hidden>
+            <div className="orbit" />
+            <div className="moon-pass" />
+            <div className="satellite-pass" />
+          </div>
+          <TopBlackHole near={nearHole && !corridor} enter={()=>setCorridor(true)} />
+          <div className="rocket" aria-hidden><i/><i/><i/></div>
+          <nav className="story-timeline" aria-label="Story chapters">
+            {memories.map(({chapter},i) => <button key={chapter} aria-label={chapter} onClick={()=>{
+              const rect=rail.current!.querySelectorAll('.story-note')[i].getBoundingClientRect();
+              scrollToPosition(window.scrollY+rect.top+rect.height/2-innerHeight*.5);
+            }}><span>{chapter}</span></button>)}
+          </nav>
+        </div>
+        <Scrapbook open={open} />
+      </div>
+      {viewer && <Viewer {...viewer} onClose={()=>setViewer(undefined)}/>}
+      {corridor && <Corridor close={()=>setCorridor(false)}>
+      <InfiniteArchive open={open}>
+        <div className="space-projects">
           <div className="space-projects-stage space-projects-stage--li">
             <LinkedInCarousel posts={LINKEDIN_POSTS} />
           </div>
         </div>
-      )}
-
-      <div className="scrap">
-        {/* a slow body in high orbit, drifting BEHIND the collage in the
-            exosphere. Decorative; sits below the prints, never takes the pointer. */}
-        <div className="sat-field" aria-hidden>
-          <div className="sat-anchor">
-            <div className="sat-orbit">
-              <div className="sat-arm">
-                <Image
-                  className="sat"
-                  src="/space/satellite.png"
-                  alt=""
-                  width={1114}
-                  height={512}
-                  sizes="(min-width: 1025px) 18vw, 17rem"
-                  loading="lazy"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* hand-drawn thread that loosely strings the cluster together */}
-        <svg className="thread" viewBox="0 0 1000 1400" preserveAspectRatio="none" aria-hidden>
-          <path transform="translate(380 0)" d="M120,120 C300,90 360,300 300,420 C250,520 90,640 150,760 C210,880 520,820 640,900" />
-        </svg>
-
-        {/* FAR depth — the doodle layer drifts behind the prints */}
-        <div className="par-far">
-          {DOODLES.map((d, i) => (
-            <span
-              key={`${d.kind}-${i}`}
-              className={`frag doodle doodle--${d.kind}`}
-              data-rot={d.rot}
-              style={{ top: d.top, left: d.left, ['--ds' as string]: d.size }}
-              aria-hidden
-            >
-              <DoodleSvg kind={d.kind} />
-            </span>
-          ))}
-        </div>
-
-        {/* Prints cluster right; the stationary manifesto stays on the left. */}
-        <div className="par-near">
-          {/* the moon — a self-portrait framed in the lunar surface, floating in
-              the cosmos (no print frame/tape; it IS the sky). Anchors the cluster. */}
-          <figure className="frag scrap-moon" data-rot="-2" style={{ top: '4%', left: '39%' }}>
-            <Image
-              src="/hero/moon-window.png"
-              alt="Sameer leaning out of a window cut into the moon"
-              width={1628}
-              height={1626}
-              sizes="(min-width: 1025px) 19vw, 78vw"
-              loading="lazy"
-              draggable={false}
-            />
-            <figcaption className="print-note">
-              <span className="note-hand">this is me, mid-idea</span>
-              <span className="note-kind">somewhere off-world</span>
-            </figcaption>
-          </figure>
-
-          {PRINTS.map((p) => (
-            <figure
-              key={p.src}
-              className={`frag print note-${p.notePos ?? 'below'}`}
-              data-rot={p.rot}
-              data-tape={p.tape ?? 'none'}
-              style={{ top: p.top, left: p.left, zIndex: p.z, ['--pw' as string]: p.w }}
-            >
-              <span className="print-frame">
-                <Image
-                  src={p.src}
-                  alt={p.alt}
-                  width={p.iw}
-                  height={p.ih}
-                  sizes="(min-width: 1025px) 17vw, 40vw"
-                  loading="lazy"
-                  draggable={false}
-                />
-              </span>
-              <figcaption className="print-note">
-                <span className="note-hand">{p.note}</span>
-                <span className="note-kind">{p.kind}</span>
-              </figcaption>
-            </figure>
-          ))}
-
-          {/* THE MANIFESTO — clean column, left side, lots of air */}
-          <div className="scrap-copy frag" data-rot="0" style={{ top: '6%', left: '0%' }}>
-            <p className="space-eyebrow">
-              <span aria-hidden>&#8627;</span> Beyond the product work
-            </p>
-
-            <h2 id="space-title" className="display space-title">
-              Innovation-driven,
-              <br />
-              code-curious,
-              <br />
-              always <span className="hand-accent">making</span>.
-            </h2>
-
-            <p className="space-lede">
-              I&rsquo;m Sameer Kapil. By day I design products at Virgio. But the itch
-              doesn&rsquo;t stop at the day job — I write code, enter competitions, and
-              turn up to every session where people build things from nothing.
-            </p>
-
-            <p className="space-note">
-              I love the making itself. A prototype in code, a half-broken demo at 2am,
-              a thing that didn&rsquo;t exist yesterday. That&rsquo;s the part I chase.
-            </p>
-
-            <p className="space-ps">ps: if i&rsquo;m quiet, i&rsquo;m probably building something.</p>
-          </div>
-        </div>
-      </div>
+      </InfiniteArchive>
+      </Corridor>}
     </section>
   );
 }

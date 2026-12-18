@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">
+  <defs>
+    <radialGradient id="plume">
+      <stop stop-color="white" stop-opacity=".94"/>
+      <stop offset=".28" stop-color="white" stop-opacity=".75"/>
+      <stop offset=".58" stop-color="white" stop-opacity=".34"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="eddies" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".015 .022" numOctaves="5" seed="17" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="119" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="2"/>
+    </filter>
+  </defs>
+  <g filter="url(#eddies)" fill="url(#plume)">
+    <ellipse cx="164" cy="154" rx="109" ry="122"/>
+    <ellipse cx="141" cy="101" rx="62" ry="83"/>
+    <ellipse cx="191" cy="209" rx="63" ry="60" opacity=".42"/>
+  </g>
+</svg>

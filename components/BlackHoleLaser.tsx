@@ -232,14 +232,18 @@ export const BlackHoleLaser = ({
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: false,
-      alpha: true,                 // composite over the starfield — no black box
-      premultipliedAlpha: false,
-      depth: false,
-      stencil: false,
-      powerPreference: 'high-performance',
-    });
+    // Leave the static ring visible on devices without WebGL2.
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: true,                 // composite over the starfield — no black box
+        premultipliedAlpha: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'high-performance',
+      });
+    } catch { return; }
     // Fixed pixel ratio, chosen once. We deliberately do NOT scale this at
     // runtime: reallocating the backing store flashes the canvas for a frame,
     // and a settling up/down ramp reads as repeated startup flicker.

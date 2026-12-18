@@ -3,10 +3,10 @@ import Preloader from '@/components/Preloader';
 import Starfield from '@/components/Starfield';
 import CloudField from '@/components/CloudField'; // a few sky clouds on the descent to the ground
 import AltitudeProvider from '@/components/AltitudeProvider';
+import SkyEffects from '@/components/SkyEffects';
 import BottomNav from '@/components/BottomNav';
 import Reveals from '@/components/Reveals';
 import GlassLight from '@/components/GlassLight';
-import TopBlackHole from '@/components/TopBlackHole'; // small tilted black hole at the apex
 import SpaceZone from '@/components/zones/SpaceZone';
 import SkyHero from '@/components/zones/SkyHero';
 import WorkZone from '@/components/zones/WorkZone';
@@ -82,17 +82,19 @@ export default function Home() {
       <CloudField className="cloudfield" />
 
       <AltitudeProvider>
+        <SkyEffects />
         <BottomNav />
 
         <main style={{ position: 'relative' }}>
           <Reveals />  {/* one [data-reveal] observer for the server-rendered zones */}
           <GlassLight />  {/* pointer-tracked specular light on .glass--react panels */}
-          <TopBlackHole />  {/* ◐ small tilted black hole at the apex */}
           <SpaceZone />        {/* ↑ space · the beyond-the-work intro */}
           <SkyHero />          {/* ◉ you, now — land here           */}
-          <WorkZone />         {/* ↓ sky · the shipped work, counted */}
-          <ProcessThinking />  {/* sky · process — a way of thinking */}
-          <GroundFooter />     {/* ground · proper footer + contact  */}
+          <div className="lower-world">
+            <WorkZone />
+            <ProcessThinking />
+            <GroundFooter />
+          </div>
         </main>
       </AltitudeProvider>
     </>

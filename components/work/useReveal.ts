@@ -22,7 +22,10 @@ export function useReveal() {
         for (const entry of entries) {
           if (entry.isIntersecting) {
             entry.target.classList.add('in');
-            io.unobserve(entry.target);
+          } else if (document.getElementById('zone-sky')) {
+            const el = entry.target as HTMLElement;
+            el.style.setProperty('--entry-y', entry.boundingClientRect.bottom <= 0 ? '-20px' : '20px');
+            el.classList.remove('in');
           }
         }
       },
@@ -30,7 +33,7 @@ export function useReveal() {
       // phone screenshots) still reveal — a high ratio is unreachable when the
       // element is several viewports tall, which would otherwise leave it stuck
       // at opacity:0 and the whole section invisible
-      { threshold: 0.04, rootMargin: '0px 0px -8% 0px' },
+      { threshold: 0, rootMargin: '0px' },
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();

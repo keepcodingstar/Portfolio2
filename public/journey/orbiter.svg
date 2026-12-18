@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-106 0 212 310">
+<defs>
+<linearGradient id="body"><stop stop-color="#415775"/><stop offset=".065" stop-color="#b7c3cf"/><stop offset=".26" stop-color="#fff9ed"/><stop offset=".47" stop-color="#e3e7ea"/><stop offset=".83" stop-color="#8f9fb2"/><stop offset=".98" stop-color="#415473"/><stop offset="1" stop-color="#dffaff"/></linearGradient>
+<linearGradient id="wing" x2=".2" y2="1"><stop stop-color="#faf7ec"/><stop offset=".76" stop-color="#c9d1d7"/><stop offset="1" stop-color="#7a899f"/></linearGradient>
+<linearGradient id="dark"><stop stop-color="#101c33"/><stop offset=".32" stop-color="#566477"/><stop offset=".66" stop-color="#162130"/><stop offset="1" stop-color="#060c18"/></linearGradient>
+<pattern id="tile" width="6" height="9" patternUnits="userSpaceOnUse"><path d="M6 0H0V9" fill="none" stroke="#253247" stroke-width=".5" opacity=".55"/></pattern>
+<pattern id="rib" width="25" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H25" stroke="#a5b1b9" stroke-width="1"/></pattern>
+<g id="half">
+<path fill="#172339" d="M16 76Q25 79 34 127L102 235V264L17 251Z"/>
+<path id="panel" fill="url(#wing)" d="M19 89L31 133 99 238V260L17 246Z"/>
+<path fill="url(#tile)" d="M19 89L31 133 99 238V260L17 246Z"/>
+<path fill="none" stroke="#425061" d="M21 224L99 242M58 233V254M84 240V257M40 168L40 228M25 194L64 212"/>
+<path fill="#16283a" d="M92 223L102 236V263L94 261Z"/>
+<path fill="#b64924" d="M76 220L92 226V231L76 225Z"/>
+<path fill="url(#dark)" d="M20 255H37L42 289H15Z"/>
+<path fill="url(#rib)" d="M20 255H37L42 289H15Z"/>
+<ellipse cx="29" cy="289" rx="13" ry="3" fill="#b6eeff"/>
+<path fill="url(#body)" stroke="#344359" d="M17 259V192Q24 157 34 194L41 257 36 272H20Z"/>
+<path fill="#233144" d="M18 243L40 249V258L18 254Z"/>
+</g>
+</defs>
+<use href="#half"/><use href="#half" transform="scale(-1 1)"/>
+<path fill="url(#body)" stroke="#28394c" id="hull" d="M0 3Q-21 8 -24 69L-23 237 -18 275H18L23 237 24 69Q21 8 0 3Z"/>
+<use href="#hull" style="opacity:.1"/>
+<path d="M-14 22Q0 -16 14 22Q0 18 -14 22M-21 56L-12 43 -1 40V50L-12 54 -20 66M21 56L12 43 1 40V50L12 54 20 66" fill="#101c2c"/>
+<path stroke="#87b9db" stroke-width="2" d="M-13 46L-3 43M3 43L12 46"/>
+<path fill="url(#tile)" stroke="#69778a" d="M-21 80H21V218H-21Z"/>
+<path stroke="#596374" fill="none" d="M0 81V219M-21 115H21M-21 149H21M-21 184H21M-23 72H23"/>
+<path fill="url(#dark)" d="M-11 270H11L16 302H-16Z"/>
+<path fill="url(#rib)" d="M-11 270H11L16 302H-16Z"/>
+<ellipse cy="302" rx="16" ry="3" fill="#eefaff"/>
+<path fill="#233046" d="M0 185L-10 259 -5 293H5L10 259Z"/>
+<path fill="url(#body)" d="M0 184L-6 266 0 289 6 266Z"/>
+</svg>

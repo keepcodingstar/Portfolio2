@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-240 -200 480 400">
+<defs><pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#81ade3" stroke-opacity=".24"/></pattern>
+<path id="tooth" d="M-24 -118L-17 -120 -11 -144H11L17 -120 24 -118"/>
+<g id="quarter"><use href="#tooth"/><use href="#tooth" transform="rotate(22.5)"/><use href="#tooth" transform="rotate(45)"/><use href="#tooth" transform="rotate(67.5)"/><circle cy="-74" r="21"/></g></defs>
+<rect x="-240" y="-200" width="480" height="400" fill="#153660"/><rect x="-240" y="-200" width="480" height="400" fill="url(#grid)"/>
+<g fill="none" stroke="#d6eaff" stroke-width="1.7"><use href="#quarter"/><use href="#quarter" transform="rotate(90)"/><use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/><circle r="34"/><circle r="106"/>
+<g stroke-width=".75" stroke-dasharray="8 4 2 4"><circle r="74"/><circle r="132"/><path d="M-180 0H180M0 -180V180"/></g>
+<path stroke-width=".8" d="M-11 -144H194M-11 144H194M183 -144V144m-4 -8 4 8 4 -8M179 -136l4 -8 4 8"/></g>
+<text fill="white" font-size="13" font-family="monospace" transform="translate(201 16) rotate(-90)">Ø288</text></svg>

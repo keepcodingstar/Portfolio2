@@ -150,14 +150,12 @@ export default function SkyHero() {
         Create <span className="sky-corner-arrow" aria-hidden>›</span> Consume
       </p>
 
-      {/* ↑ the creative world — a real button, line drawn off the top edge */}
       <button
         type="button"
         className="sky-edge up"
         onClick={(event) => goTo('zone-space', event.detail === 0)}
         aria-label="Go up to the creative side"
       >
-        <span className="fc-arrow" aria-hidden>↑</span>
         <span className="fc-dest">The creative side</span>
       </button>
 
@@ -169,7 +167,11 @@ export default function SkyHero() {
           reveal-timed so nothing pops in ahead of the portrait. */}
       <div className="sky-cloud-bank" aria-hidden>
         <span className="sky-bank sky-bank--tl" />
-        <span className="sky-bank sky-bank--tr" />
+        <span className="sky-cluster">
+          <span className="sky-bank sky-bank--tr" />
+          <span className="sky-bank sky-bank--left" />
+          <span className="sky-bank sky-bank--right" />
+        </span>
         <span className="sky-bank sky-bank--shoulder" />
         <span className="sky-bank sky-bank--base" />
       </div>
@@ -235,7 +237,7 @@ export default function SkyHero() {
         aria-label="Go down to the professional side"
       >
         <span className="fc-dest">The professional side</span>
-        <span className="fc-arrow" aria-hidden>↓</span>
+
       </button>
     </section>
   );

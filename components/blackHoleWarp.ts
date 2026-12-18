@@ -340,3 +340,33 @@ export async function runWarp(holeX: number, holeY: number): Promise<void> {
     },
   });
 }
+
+// Reuse the portfolio's radial collapse without its old reload or white flash.
+// The fixed apex has two local captures, so no live full-page capture is needed.
+export function playCrossing(canvas: HTMLCanvasElement) {
+  const phone = innerWidth <= 1024;
+  const source = new Image();
+  source.src = phone ? '/journey/apex-phone.jpg' : '/journey/apex.jpg';
+  let stopped=false;
+  let release: (()=>void)|undefined;
+  source.decode().then(()=>{
+    if(stopped)return;
+    const renderer=new THREE.WebGLRenderer({ canvas, alpha:true, antialias:false });
+    renderer.setSize(innerWidth,innerHeight,false);
+    const scene=new THREE.Scene();
+    const camera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+    const tex=new THREE.Texture(source);
+    tex.minFilter=THREE.LinearFilter;
+    tex.needsUpdate=true;
+    const progress={value:0};
+    const material=new THREE.ShaderMaterial({vertexShader:VERT,fragmentShader:FRAG,uniforms:{
+      uTex:{value:tex},uProgress:progress,uHole:{value:new THREE.Vector2(.5,phone?.88:.904)},
+      uAspect:{value:innerWidth/innerHeight},
+    }});
+    const geometry=new THREE.PlaneGeometry(2,2);
+    scene.add(new THREE.Mesh(geometry,material));
+    const tween=gsap.to(progress,{value:1,duration:1.32,ease:'power2.in',onUpdate:()=>renderer.render(scene,camera)});
+    release=()=>{tween.kill();tex.dispose();geometry.dispose();material.dispose();renderer.dispose();};
+  }).catch(()=>{/* The intro fades to black without distortion on unsupported devices. */});
+  return ()=>{stopped=true;release?.();};
+}

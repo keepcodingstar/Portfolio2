@@ -41,6 +41,16 @@ const VIEW_WORLD_H = 2 * 14 * Math.tan((56 * Math.PI) / 180 / 2);
 // each overlapping translucent cloud is real overdraw cost every frame. Kept a
 // left/centre/right FLOOR + the two parting side wisps — same positions, fewer
 // of them. Drop more here first if it's still heavy.
+// High banks share the original instanced cloud renderer, camera and light.
+// X is relative to the visible width. The Z distance sets natural parallax.
+const HIGH_BANKS = [
+  { seed:22, x:-.52, y:11.4, z:1.3, scale:1.08, color:'#e2edff', op:.57 },
+  { seed:51, x:.44, y:10.4, z:2.1, scale:1.10, color:'#e1ecf9', op:.64 },
+  { seed:83, x:-.31, y:14.4, z:-4, scale:.92, color:'#c1d7f1', op:.48 },
+  { seed:39, x:.65, y:18.8, z:-5, scale:1.24, color:'#d9e9fc', op:.48 },
+  { seed:99, x:-.63, y:23.5, z:-6, scale:1, color:'#d9e1f5', op:.40 },
+  { seed:81, x:.02, y:15.4, z:-7, scale:.69, color:'#c0d5e8', op:.33 },
+];
 const BANK = [
   // cloud FLOOR — low across the bottom (frames the subject, doesn't bury it);
   // these settle straight DOWN
@@ -52,29 +62,21 @@ const BANK = [
   { seed: 17, pos: [8.2, 3.0, -1.5], scale: 1.18, color: '#c8d5e8', op: 0.42, top: true },
 ] as const;
 
-// Edge clouds for the PROJECTS (work) zone — a couple hugging each side, anchored
-// to #zone-work so they ride into view as you scroll the case studies. They skip
-// the hero curtain entirely (always at rest); their y is offset to the work zone
-// at runtime. Soft + low-opacity so the case text stays readable. [x,y,z], y is
-// relative to the work-zone centre.
-// Pushed out to the viewport margins (|x| ~13) and shrunk so they only peek in
-// at the corners — they FRAME the case rows, never cover the titles or the
-// right-aligned metric readout. [x,y,z], y relative to the work-zone centre.
-// QUANTITY trimmed for perf (was 4): one wisp per side, same positions.
+// Continue the hero floor down the work deck. x is a fraction of the camera
+// width so wisps still reach the margins on portrait screens.
 const WORK_EDGE = [
-  { seed: 31, pos: [-13.2, 3.6, -1.8], scale: 0.5, color: '#eef4fc', op: 0.4 },
-  { seed: 37, pos: [13.4, 3.0, -1.9], scale: 0.5, color: '#eef4fc', op: 0.4 },
-  // PROCESS / "way of thinking" section — a full viewport below the work-zone
-  // centre (~15 world units = one screen). A fuller bank here so the process
-  // manifesto reads through soft sky, not over bare space: a pair hugging each
-  // margin plus a couple pushed further back (lower z, lower opacity) for depth.
-  // Kept at the edges (|x| ~10–14) so the centred headline + 2×2 grid stay clear.
-  { seed: 43, pos: [-13.6, -13.0, -2.0], scale: 0.5, color: '#eef4fc', op: 0.38 },
-  { seed: 47, pos: [13.0, -14.6, -1.7], scale: 0.52, color: '#eef4fc', op: 0.38 },
-  { seed: 53, pos: [-11.4, -19.4, -2.6], scale: 0.46, color: '#e8f0fb', op: 0.32 },
-  { seed: 59, pos: [11.8, -20.8, -2.4], scale: 0.48, color: '#e8f0fb', op: 0.32 },
-  { seed: 61, pos: [-13.8, -24.6, -2.2], scale: 0.5, color: '#eef4fc', op: 0.3 },
-  { seed: 67, pos: [13.6, -26.0, -2.0], scale: 0.5, color: '#eef4fc', op: 0.3 },
+  { seed: 31, x: -.51, y: -12.4, z: -1.8, scale: .89, op: .42 },
+  { seed: 37, x: .47, y: -14.5, z: -.8, scale: .94, op: .45 },
+  { seed: 41, x: -.21, y: -17, z: -4, scale: .68, op: .24 },
+  { seed: 43, x: -.49, y: -21, z: .3, scale: .87, op: .4 },
+  { seed: 47, x: .53, y: -24, z: -2.4, scale: .86, op: .4 },
+  { seed: 53, x: -.53, y: -29, z: -2.6, scale: .9, op: .38 },
+  { seed: 59, x: .48, y: -32, z: -.5, scale: .78, op: .4 },
+  { seed: 61, x: -.46, y: -37, z: -.8, scale: .8, op: .34 },
+  { seed: 67, x: .52, y: -41, z: -2.3, scale: .94, op: .42 },
+  { seed: 71, x: -.5, y: -46, z: -1.3, scale: .91, op: .4 },
+  { seed: 75, x: .47, y: -51, z: -1, scale: .82, op: .32 },
+  { seed: 79, x: -.42, y: -56, z: -3, scale: .76, op: .31 },
 ] as const;
 
 // curtain timing/shape. The clouds START already covering the screen (bunched
@@ -93,8 +95,6 @@ const COVER_NEAR = 4.0; // start z nudge toward camera (bigger ⇒ fuller cover)
 // the hero bank leaves frame at LESS than scroll speed, so the clouds linger a
 // beat as you descend past the hero instead of snapping away the moment you
 // scroll. 1 = locked to the page (old behaviour); lower = more lag, more linger.
-// Only the hero bank uses this — the work-edge clouds stay 1:1 so their #zone-work
-// anchor still lands them dead-centre.
 const BANK_PARALLAX = 0.42;
 
 // the widest resting cloud — used to normalise the centre-out stagger.
@@ -114,17 +114,13 @@ const coverOffset = (rx: number, top: boolean) =>
 
 function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; entered: boolean }) {
   const group = useRef<THREE.Group>(null);
+  const high = useRef<THREE.Group>(null);
+  const viewAspect = useThree(state=>state.size.width / state.size.height);
   // one ref per cloud — the curtain animates each cloud's local position from a
   // gathered "cover the centre" pose out to its resting place at the sides/bottom.
   const cloudRefs = useRef<(THREE.Group | null)[]>([]);
-  // edge clouds for the work/projects zone live in their OWN group (own <Clouds>),
-  // so the hero bank's instanced mesh stays near origin and isn't frustum-culled
-  // when the whole bank scrolls up. We just translate this group to the work zone.
   const workGroup = useRef<THREE.Group>(null);
-  // scroll anchors, measured from the DOM (in px). The span runs sky→WORK (not
-  // sky→ground): the clouds belong to the hero, so they finish sweeping off by
-  // the time the work zone is centred — work/about/footer below stay clear.
-  const anchor = useRef({ skyMid: 0, workOffsetY: 0 });
+  const skyMid = useRef(0);
   const introStart = useRef<number | null>(null);
   const positioned = useRef(false);
   // drei <Clouds> batches every cloud into one instanced mesh; when that mesh's
@@ -154,13 +150,7 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
   useIsomorphicLayoutEffect(() => {
     const measure = () => {
       const sky = document.getElementById('zone-sky');
-      const work = document.getElementById('zone-work');
-      const skyMid = sky ? sky.offsetTop + sky.offsetHeight / 2 : 0;
-      anchor.current.skyMid = skyMid;
-      // local-y that lands the work clouds at screen centre when #zone-work is
-      // centred (cancels the group's 1:1 scroll at that moment)
-      const workMid = work ? work.offsetTop + work.offsetHeight / 2 : skyMid + viewH * 2;
-      anchor.current.workOffsetY = -(workMid - skyMid) * (VIEW_WORLD_H / viewH);
+      skyMid.current = sky ? sky.offsetTop + sky.offsetHeight / 2 : 0;
     };
     // real resizes (orientation, desktop window) re-run this whole effect via
     // the viewH dep; the listener catches document reflows at a constant height
@@ -178,6 +168,7 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
     if (!culledOff.current) {
       culledOff.current = true;
       group.current?.traverse((o) => { o.frustumCulled = false; });
+      high.current?.traverse(o=>{o.frustumCulled=false;});
       workGroup.current?.traverse((o) => { o.frustumCulled = false; });
     }
 
@@ -186,8 +177,15 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
     // The per-cloud CURTAIN (cover → part) layers on each cloud's local pos.
     // Read the actual scroll position for this frame: the home anchor can move
     // in a parent layout effect before its scroll event has been dispatched.
-    const p = (window.scrollY + viewH / 2 - anchor.current.skyMid) * (VIEW_WORLD_H / viewH);
+    const p = (window.scrollY + viewH / 2 - skyMid.current) * (VIEW_WORLD_H / viewH);
     g.position.y = p * BANK_PARALLAX;
+    if (high.current) {
+      const climb = Math.max(0,-p/VIEW_WORLD_H);
+      high.current.visible=climb>0 && climb<3.6;
+      high.current.position.y=p*.67+7*(1-easeInOutCubic(clamp01(climb/.6)));
+      high.current.position.z=animate ? Math.min(climb,2)*.56 : 0;
+      high.current.updateWorldMatrix(true,true);
+    }
     g.position.x = animate ? Math.sin(state.clock.elapsedTime / 16) * 0.5 : 0;
 
     // curtain: until `entered` fires every cloud sits in the COVER pose (full
@@ -221,9 +219,10 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
       node.position.set(rx + ox * k, ry + oy * k, rz + oz * k);
     }
 
-    // work/projects edge clouds — no curtain; translate their whole group so it
-    // sits over #zone-work and scrolls 1:1 (own group ⇒ correct frustum culling).
-    if (workGroup.current) workGroup.current.position.y = p + anchor.current.workOffsetY;
+    if (workGroup.current) {
+      workGroup.current.position.y = p * .56;
+      workGroup.current.visible = p > -VIEW_WORLD_H && p < VIEW_WORLD_H * 9;
+    }
 
     // Drei reads matrixWorld to build its cloud instances at frame priority 0.
     // Apply placement first, then refresh those matrices before the batch runs;
@@ -243,6 +242,15 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
       <spotLight position={[10, 18, 14]} color="#fff4e8" decay={0} distance={120} penumbra={1} intensity={42} />
       <spotLight position={[-16, -8, 10]} color="#a9c8f0" angle={0.4} decay={0} penumbra={1} intensity={18} />
 
+      <group ref={high}>
+        <Clouds texture="/hero/cloud.png" material={THREE.MeshLambertMaterial} limit={90} range={90}>
+          {HIGH_BANKS.map(c=><Cloud key={c.seed} seed={c.seed}
+            position={[c.x*VIEW_WORLD_H*viewAspect,c.y,c.z]}
+            scale={c.scale*Math.min(1.6,.9+viewAspect*.43)}
+            segments={14} bounds={[3.4,1.6,1.9]} volume={4} color={c.color}
+            opacity={c.op} growth={3} speed={animate?.08:0}/>)}
+        </Clouds>
+      </group>
       <group ref={group}>
         {/* self-hosted texture: drei's <Clouds> defaults to a third-party CDN
             (rawcdn.githack.com); a failed fetch there throws in three.js and takes
@@ -276,17 +284,17 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
       {/* PROJECTS/WORK edge clouds — separate group + <Clouds> so this instanced
           mesh stays near its own origin and culls correctly as it scrolls in. */}
       <group ref={workGroup}>
-        <Clouds texture="/hero/cloud.png" material={THREE.MeshLambertMaterial} limit={120} range={120}>
+        <Clouds texture="/hero/cloud.png" material={THREE.MeshLambertMaterial} limit={WORK_EDGE.length * 12}>
           {WORK_EDGE.map((c) => (
             <Cloud
               key={c.seed}
               seed={c.seed}
-              position={[c.pos[0], c.pos[1], c.pos[2]]}
-              scale={c.scale * CLOUD_SCALE}
-              segments={14}
+              position={[c.x * VIEW_WORLD_H * viewAspect, c.y, c.z]}
+              scale={c.scale * CLOUD_SCALE * Math.min(1, .5 + viewAspect * .32)}
+              segments={12}
               bounds={[3.2, 1.8, 1.5]}
               volume={4}
-              color={c.color}
+              color="#d4e4f9"
               opacity={c.op}
               growth={4}
               speed={animate ? 0.08 : 0}
