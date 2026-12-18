@@ -193,38 +193,45 @@ export function orbitalTrack(altitude: number, flight: number, phone: boolean, t
 // climb, but the turns are anchored to the photos, independent of screen size.
 type Waypoint = readonly [chapter: number, xPercent: number, heave: number, scale: number];
 const wide: Waypoint[] = [
-  [2.75, 70, 0, 1],
-  [3.12, 68, .02, 1.02],
-  [4.04, 44, -.03, .67], // slip behind the desk, then out past the award
-  [4.95, 74, .08, 1.10],
-  [5.46, 68, .04, 1.04],
-  [6.06, 58, -.04, .87], // hackathon and the fair
-  [6.58, 29, .015, .81],
-  [7.10, 11, .09, 1.15],
-  [7.41, 17, .045, 1.02],
-  [7.87, 55, -.025, .84], // through the recording studio
-  [8.39, 67, .01, 1.03],
-  [9.02, 73, .09, 1.18],
-  [9.66, 45, .01, .86], // round Fontober and behind NIGHTGRID
-  [10.23, 70, .08, 1.14],
+  [2.25, 69, 0, 1],
+  [2.85, 44, .02, 1.12], // peel off the launch lane, low over the café
+  [3.35, 49, 0, 1],
+  [3.95, 62, .03, 1.15], // skim the first desk at VIRGIO
+  [4.45, 52, -.02, .95],
+  [4.92, 38, -.03, .8], // duck behind the viral post
+  [5.45, 61, .03, 1.1],
+  [5.95, 55, 0, 1.18], // over the hackathon
+  [6.45, 41, -.02, .95],
+  [6.88, 35, .02, 1.16], // across the pile of VIRGIO work
+  [7.35, 48, 0, 1],
+  [7.78, 63, -.03, .82], // behind the studio
+  [8.28, 52, .02, 1.12],
+  [8.8, 40, -.02, .85], // behind Myntra, over the discussion
+  [9.35, 53, .03, 1.12],
+  [9.76, 66, -.02, .82], // behind the light study
+  [10.2, 52, .02, 1.14], // over NIGHTGRID
+  [10.7, 46, -.02, .8], // meet the other kind of shuttle
+  [11.15, 51, .02, 1],
 ];
 const narrow: Waypoint[] = [
-  [3.35, 87, 0, 1],
-  [3.87, 89, .03, 1.02],
-  [4.35, 79, -.015, .78],
-  [4.73, 34, .02, .81],
-  [5.09, 5.8, .04, .98],
-  [5.69, 12, -.03, .85],
-  [6.14, 5, .015, .90],
-  [6.62, 50, -.035, .73],
-  [7.16, 93, .045, 1.08],
-  [7.67, 79, .01, .84],
-  [8.19, 93, .055, 1.08],
-  [8.65, 46, -.04, .75],
-  [9.13, 5, .025, .96],
-  [9.82, 29, -.02, .82],
-  [10.45, 4.5, .025, .90],
-  [10.82, 11, .08, 1.14],
+  [3.3, 87, 0, 1],
+  [3.95, 89, .02, 1],
+  [4.45, 56, -.02, 1.12], // over the first desk
+  [4.95, 12, .02, .92],
+  [5.4, 48, -.03, .8], // behind the viral post
+  [5.95, 88, .02, .98],
+  [6.4, 48, -.02, 1.14], // over the hackathon
+  [6.95, 12, .02, .92],
+  [7.45, 50, -.02, 1.1], // across the pile of VIRGIO work
+  [7.98, 88, .02, .98],
+  [8.5, 40, -.03, .82], // behind the studio
+  [8.98, 12, .02, .92],
+  [9.45, 58, -.02, .82], // behind Myntra
+  [9.98, 88, .02, .98],
+  [10.4, 50, -.02, 1.14], // over NIGHTGRID
+  [10.95, 12, .02, .92],
+  [11.45, 44, -.03, .8], // behind the shuttlecock
+  [11.8, 36, 0, 1],
 ];
 
 // Cubic Hermite interpolation with a shared tangent at each waypoint. Flatten
@@ -254,7 +261,7 @@ export function storyPass(chapter: number, phone: boolean, widthPerStep: number)
   const delta = (axis: 1 | 2) => sample(points, chapter+radius, axis) - sample(points, chapter-radius, axis);
   const bank = Math.atan2(delta(1)*widthPerStep/100, 2*radius-delta(2)) * 180/Math.PI;
   return { blend, x: sample(points, chapter, 1), heave: sample(points, chapter, 2),
-    scale: sample(points, chapter, 3), bank: phone ? bank : bank*ease(clamp((10.3-chapter)/.25)) };
+    scale: sample(points, chapter, 3), bank: phone ? bank : bank*ease(clamp((11.3-chapter)/.25)) };
 }
 
 // Finish the last turn as the portal rises. Once captured, accelerate along

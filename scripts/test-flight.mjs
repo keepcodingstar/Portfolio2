@@ -78,18 +78,20 @@ test('the shuttle eases left after launch and keeps climbing throughout orbit', 
   }
 });
 
-test('the straight launch gives way to banked flybys behind the prints', () => {
+test('the straight launch gives way to banked flybys over and behind the prints', () => {
   for (const [phone, ratio] of [[false,100/39], [false,100/44], [true,100/159]]) {
     const track = q => storyPass(q, phone, ratio);
-    assert.equal(track(2.75).blend, 0);
-    const behind = track(phone ? 4.7 : 3.69);
-    assert.equal(behind.blend, 1);
-    assert.ok(behind.scale < track(5.1).scale);
-    assert.ok(behind.bank < 0);
-    assert.ok(track(phone ? 6.6 : 7.65).bank > 0);
-    let last = track(2.75);
-    for (let i = 1; i <= 820; i++) {
-      const next = track(2.75 + i/100);
+    const [start, end, behind, over] = phone ? [3.3, 11.8, 5.4, 6.4] : [2.25, 11.15, 4.92, 5.95];
+    assert.equal(track(start).blend, 0);
+    // Smaller while tucked behind a near print, larger while skimming over a far one.
+    assert.equal(track(behind).blend, 1);
+    assert.ok(track(behind).scale < .85 && track(over).scale > 1.1);
+    // A crossing banks into its direction of travel.
+    const crossing = track((behind+over)/2);
+    assert.ok(Math.abs(crossing.bank) > 4);
+    let last = track(start);
+    for (let q = start + .01; q <= end; q += .01) {
+      const next = track(q);
       assert.ok(next.x > 4 && next.x < 96);
       assert.ok(Math.abs(next.x-last.x) < 1.5);
       assert.ok(Math.abs(next.bank-last.bank) < 6);
