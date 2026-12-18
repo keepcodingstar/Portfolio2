@@ -105,7 +105,7 @@ function LinkedInCard({ post, index, active }: { post: LinkedInPost; index: numb
         <a href={post.url} target="_blank" rel="noopener noreferrer" aria-label={`Open LinkedIn post ${index + 1} in a new tab`}>
           Open on LinkedIn <span aria-hidden="true">↗</span>
         </a>
-        <button type="button" onClick={retry} aria-label={`Reload LinkedIn post ${index + 1}`}>
+        <button type="button" onClick={retry} disabled={!active || status === 'loading'} aria-label={`Reload LinkedIn post ${index + 1}`}>
           {status === 'unavailable' ? 'Load live post' : 'Reload'}
         </button>
       </div>
@@ -121,6 +121,10 @@ export default function LinkedInCarousel({ posts }: LinkedInCarouselProps) {
   useEffect(() => {
     const el = rail.current;
     if (!el) return;
+    if (!('IntersectionObserver' in window)) {
+      setActive(true);
+      return;
+    }
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       setActive(true);
@@ -131,6 +135,11 @@ export default function LinkedInCarousel({ posts }: LinkedInCarouselProps) {
   }, []);
 
   const onPointerDown = (e: React.PointerEvent) => {
+    if (e.target instanceof Element && e.target.closest('a, button')) {
+      drag.current.down = false;
+      drag.current.moved = false;
+      return;
+    }
     const el = rail.current;
     if (!el) return;
     drag.current = { down: true, startX: e.clientX, startScroll: el.scrollLeft, moved: false };

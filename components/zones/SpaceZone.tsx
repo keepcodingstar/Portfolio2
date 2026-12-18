@@ -334,7 +334,7 @@ export default function SpaceZone() {
   return (
     <section id="zone-space" className="zone zone-space" ref={root} aria-labelledby="space-title">
       {/* LINKEDIN — a draggable rail of embedded posts, sitting ABOVE the
-          scrapbook. Iframes lazy-load as they scroll into view. Hidden via
+          scrapbook. Embeds start as the rail approaches the viewport. Hidden via
           SHOW_LINKEDIN — flip the flag to remove. */}
       {SHOW_LINKEDIN && (
         <div className="space-projects" data-reveal>
