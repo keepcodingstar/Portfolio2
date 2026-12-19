@@ -56,6 +56,9 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
 - 2026-12: Story redesign. Chapters regrouped into clusters spread left,
   centre and right; copy rewritten as one narrative; NextLeap prints scaled
   down; payment-flows and fair thumbnails removed from the story (still in
-  the archive); Fontober moved to the sketchbook chapter; new chapter 12
+  the archive); Fontober (Oct 2025) sits in the Community chapter; new chapter 12
   "Off the clock" (games, football, badminton) with original SVG stickers in
   `public/journey/{controller,football,shuttlecock}.svg` that react on press.
+- Chapters are separate moments, not a cause-and-effect chain. Keep dates
+  right (BTech ended 2024; CEED taken 2024; Fontober top 21 was October 2025) and don't link
+  unrelated events in the copy.

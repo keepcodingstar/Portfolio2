@@ -102,12 +102,10 @@ const memories: Memory[] = [
   },
   {
     chapter: 'My sketchbook',
-    text: 'After my BTech, I chose design and learned to sketch for the entrance exams. The lettering stuck: it later made Fontober’s top 21.',
+    text: 'I learned to sketch to prepare for CEED, the design entrance exam. I sat it in 2024, the year I finished my BTech.',
     desktop: [21, 1.92, 27], phone: [50, 1.96, 74],
-    book: { desktop: [27, 5, 15], phone: [-18, 58, 38] },
-    prints: [
-      { caption: 'Top 21!', file: 'fontober.webp', alt: 'My lettering made the top 21 at Fontober', desktop: [42, -9, 14], phone: [22, 78, 38], tilt: 7, front: true },
-    ],
+    book: { desktop: [27, 2, 15], phone: [0, 58, 40] },
+    prints: [],
   },
   {
     chapter: 'NextLeap',
@@ -181,12 +179,13 @@ const memories: Memory[] = [
   {
     chapter: 'Community',
     extras: [{ src: '/journey/session.webp', title: 'Sharing ideas at a design session' }],
-    text: 'In Bengaluru, I found my people at design meetups like Designare.',
+    text: 'In Bengaluru, I found my people at design meetups like Designare. In October 2025, my lettering made Fontober’s top 21.',
     desktop: [73, 8.9, 24], phone: [50, 8.94, 74],
     prints: [
-      { caption: 'Designare', file: 'designare.jpg', alt: 'With a fellow designer at Designare in Bengaluru', desktop: [-30, 5, 15], phone: [-12, 50, 44], tilt: -5 },
-      { caption: 'At Myntra', file: 'myntra.webp', alt: 'Myntra design conference', desktop: [-44, -5, 11], phone: [24, 84, 32], tilt: 8, front: true },
-      { caption: 'Talking design', file: 'discussion.webp', alt: 'Design discussion', desktop: [-25, -10, 9], phone: [-22, 98, 26], tilt: -9 },
+      { caption: 'Top 21!', file: 'fontober.webp', alt: 'My lettering made the top 21 at Fontober', desktop: [-47, 8, 13], phone: [22, 64, 32], tilt: 6 },
+      { caption: 'Designare', file: 'designare.jpg', alt: 'With a fellow designer at Designare in Bengaluru', desktop: [-30, 5, 15], phone: [-12, 44, 44], tilt: -5 },
+      { caption: 'At Myntra', file: 'myntra.webp', alt: 'Myntra design conference', desktop: [-44, -5, 11], phone: [-20, 98, 30], tilt: 8, front: true },
+      { caption: 'Talking design', file: 'discussion.webp', alt: 'Design discussion', desktop: [-25, -10, 9], phone: [22, 106, 26], tilt: -9 },
     ],
   },
   {
