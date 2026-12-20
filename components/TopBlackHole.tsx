@@ -17,7 +17,7 @@ export default function TopBlackHole({near,enter}:{near:boolean;enter:()=>void})
           wispIntensity={10.5}
           flowSpeed={0.22}
           fogIntensity={2.4}
-          zoom={1.15} dpr={.68}
+          zoom={1.32} dpr={.9} lensStars
         />}
       </div>
 

@@ -58,7 +58,9 @@ export function createFlightPath() {
     const down = state === 'RETURNING';
     if (down && target <= ground) landing = true;
     if (progress >= .12 || down) boosters ??= now;
-    if (progress >= .225 || down) tank ??= now;
+    // Keep the two separations distinct even during a fast swipe. The clock
+    // continues when scrolling stops, so the tank can never hang in orbit.
+    if (boosters !== undefined) tank ??= boosters + (down ? 0 : 920);
 
     turn = still ? Number(down) : clamp(turn + (down ? 1 : -1)*dt/780);
     const goal = landing ? 0 : target;
@@ -66,7 +68,7 @@ export function createFlightPath() {
     const forward = down ? gap < 0 : gap > 0;
     if (!forward) velocity = 0;
     if (forward && (down ? turn > .6 : turn < .4)) {
-      if (still || Math.abs(gap) < .001 || (!down && !turn && gap < .12)) {
+      if (still || Math.abs(gap) < .001) {
         altitude = goal;
         velocity = 0;
       } else if (down) {
@@ -78,10 +80,14 @@ export function createFlightPath() {
         altitude = Math.max(goal, goal + (slope*t-gap)*decay);
         velocity = (velocity-omega*slope*t)*decay;
       } else {
-        altitude += gap * (1-Math.exp(-dt/118));
+        // Reduce lag continuously near the target. Snapping the last
+        // fraction of a viewport creates a visible sideways twitch in turns.
+        const response = 46 + 72*smooth(gap/.6);
+        altitude += gap * (1-Math.exp(-dt/response));
       }
     }
-    if (!down) state = altitude < 1 ? 'LAUNCHING' : progress < .225 ? 'ASCENDING' : 'ORBITING';
+    if (!down) state = altitude < 1 ? 'LAUNCHING'
+      : (tank === undefined || now < tank) ? 'ASCENDING' : 'ORBITING';
     if (landing && altitude <= .15 && turn === 1) {
       state = 'GROUNDED';
       armed = true;
@@ -145,8 +151,10 @@ export function createFlightPath() {
       start === undefined ? 0 : clamp((now-start)/duration);
     const release = elapsed(boosters,1650);
     const separation = elapsed(tank,1950);
+    const enginePower = still || captured || turn || state === 'RETURNING' || tank === -Infinity ? 0
+      : tank === undefined ? 1 : 1-smooth((now-tank+210)/170);
     const staging = (boosters !== undefined && release < 1) || (tank !== undefined && separation < 1);
-    return { state, altitude, turn:ease(turn), release, separation, captured, phase, failed,
+    return { state, altitude, turn:ease(turn), release, separation, enginePower, captured, phase, failed,
       animating: !still && (moving || staging) };
   };
 }
@@ -181,62 +189,46 @@ export function returnPass(origin: TrackPose & { altitude: number }, altitude: n
 // Most of the lateral change happens as the shuttle clears the right cloud bank.
 export function orbitalTrack(altitude: number, flight: number, phone: boolean, tall: boolean) {
   const clear = ease(clamp((altitude - .82) / 1.45));
-  const shift = phone ? 2 : tall ? 3 : 4;
-  const heading = (phone ? 90 : 76) - (phone ? 2 : 4) * clamp((altitude - .17) / 2.48)
+  const shift = phone ? 1 : tall ? 3 : 4;
+  const heading = (phone ? 90 : 76) - (phone ? 1 : 4) * clamp((altitude - .17) / 2.48)
     - shift * (.7 * clear + .3 * flight);
   // Maintain upward speed through the transition from powered flight to orbit.
   const climbY = .36 * (.7 * flight + .3 * (1 - (1 - flight) ** 3));
   return { heading, climbY };
 }
 
-// Same altitude units as the scrapbook placements. The camera follows the
-// climb, but the turns are anchored to the photos, independent of screen size.
-type Waypoint = readonly [chapter: number, xPercent: number, heave: number, scale: number];
+// Follow one tangent towards the centre. Lateral speed falls linearly
+// with altitude for a parabolic path into a long coast. The phone keeps a narrow
+// corridor beside the copy. Photos never change the direction of travel.
+function dockX(phone:boolean) { return phone ? 86 : 52; }
+function arc(chapter:number, phone:boolean) {
+  const start = phone ? 3.3 : 1.3;
+  const span = phone ? 6.8 : 8.4;
+  const coast = 1-clamp((chapter-start)/span);
+  const rise = phone ? 0 : 1-clamp((chapter-start)/4.5);
+  return {
+    x:dockX(phone) + 14*rise*rise + 2*coast*coast,
+    dx:-28*rise/4.5 - 4*coast/span,
+  };
+}
+
+// Depth and altitude can still follow individual prints. They never steer.
+type Waypoint = readonly [chapter: number, heave: number, scale: number];
 const wide: Waypoint[] = [
-  [2.25, 69, 0, 1],
-  [2.85, 44, .02, 1.12], // peel off the launch lane, low over the café
-  [3.35, 49, 0, 1],
-  [3.95, 62, .03, 1.15], // skim the first desk at VIRGIO
-  [4.45, 52, -.02, .95],
-  [4.92, 38, -.03, .8], // duck behind the viral post
-  [5.45, 61, .03, 1.1],
-  [5.95, 55, 0, 1.18], // over the hackathon
-  [6.45, 41, -.02, .95],
-  [6.88, 35, .02, 1.16], // across the pile of VIRGIO work
-  [7.35, 48, 0, 1],
-  [7.78, 63, -.03, .82], // behind the studio
-  [8.28, 52, .02, 1.12],
-  [8.8, 40, -.02, .85], // behind Myntra, over the discussion
-  [9.35, 53, .03, 1.12],
-  [9.76, 66, -.02, .82], // behind the light study
-  [10.2, 52, .02, 1.14], // over NIGHTGRID
-  [10.7, 46, -.02, .8], // meet the other kind of shuttle
-  [11.15, 51, .02, 1],
+  [1.3, 0, 1], [2.25, 0, 1], [2.79, .015, .83], [3.12, -.02, .8],
+  [3.98, -.032, 1.12], [4.92, .02, .8], [5.95, -.035, 1.14],
+  [6.9, .015, 1.06], [7.8, -.018, .83], [8.76, .008, .82],
+  [9.24, -.022, 1.1], [9.72, -.012, .83], [10.15, 0, 1],
 ];
 const narrow: Waypoint[] = [
-  [3.3, 87, 0, 1],
-  [3.95, 89, .02, 1],
-  [4.45, 56, -.02, 1.12], // over the first desk
-  [4.95, 12, .02, .92],
-  [5.4, 48, -.03, .8], // behind the viral post
-  [5.95, 88, .02, .98],
-  [6.4, 48, -.02, 1.14], // over the hackathon
-  [6.95, 12, .02, .92],
-  [7.45, 50, -.02, 1.1], // across the pile of VIRGIO work
-  [7.98, 88, .02, .98],
-  [8.5, 40, -.03, .82], // behind the studio
-  [8.98, 12, .02, .92],
-  [9.45, 58, -.02, .82], // behind Myntra
-  [9.98, 88, .02, .98],
-  [10.4, 50, -.02, 1.14], // over NIGHTGRID
-  [10.95, 12, .02, .92],
-  [11.45, 44, -.03, .8], // behind the shuttlecock
-  [11.8, 36, 0, 1],
+  [3.3, 0, 1], [3.85, .015, .91], [4.45, -.02, 1.12],
+  [5.4, .02, .8], [6.4, -.026, 1.14], [7.45, .02, 1.07],
+  [8.45, -.02, .82], [9.4, .022, 1.1], [10.45, -.012, .8], [10.8, 0, 1],
 ];
 
 // Cubic Hermite interpolation with a shared tangent at each waypoint. Flatten
 // the tangent only at reversals, so the ship carries speed through a cluster.
-function sample(points: Waypoint[], q: number, axis: 1 | 2 | 3) {
+function sample(points: Waypoint[], q: number, axis: 1 | 2) {
   const end = points.length - 1;
   if (q <= points[0][0]) return points[0][axis];
   if (q >= points[end][0]) return points[end][axis];
@@ -255,29 +247,65 @@ function sample(points: Waypoint[], q: number, axis: 1 | 2 | 3) {
 
 export function storyPass(chapter: number, phone: boolean, widthPerStep: number) {
   const points = phone ? narrow : wide;
-  const blend = ease(clamp((chapter - points[0][0]) / .36));
-  // Sight along a short length of the curve to soften fast changes of bank.
-  const radius = phone ? .14 : .20;
-  const delta = (axis: 1 | 2) => sample(points, chapter+radius, axis) - sample(points, chapter-radius, axis);
-  const bank = Math.atan2(delta(1)*widthPerStep/100, 2*radius-delta(2)) * 180/Math.PI;
-  return { blend, x: sample(points, chapter, 1), heave: sample(points, chapter, 2),
-    scale: sample(points, chapter, 3), bank: phone ? bank : bank*ease(clamp((11.3-chapter)/.25)) };
+  const blend = smooth((chapter-points[0][0])/.32);
+  const { x, dx } = arc(chapter,phone);
+  const bank = Math.atan(dx*widthPerStep/100)*180/Math.PI;
+  return { blend, x, heave:.42*sample(points,chapter,1),
+    scale:sample(points,chapter,2), bank };
 }
 
-// Finish the last turn as the portal rises. Once captured, accelerate along
+// Follow the curved track in altitude, never by chasing an x coordinate.
+// On a pause the hull coasts a little farther and the wings level out.
+// A jump or a change of direction hands control back to the flight controller.
+export function createStoryGlide() {
+  let previous = -1, lastChapter = 0, lastPhone = false;
+  let lag = 0, pace = 0, bank = 0, roll = 0;
+  return (chapter:number, phone:boolean, ratio:number, now:number, active:boolean) => {
+    const gap = chapter-lastChapter;
+    const elapsed = (now-previous)/1000;
+    const reset = !active || previous < 0 || lastPhone!==phone || Math.abs(gap)>.45;
+    previous = active ? now : -1;
+    lastChapter = chapter;
+    lastPhone = phone;
+    if (reset) {
+      lag = pace = bank = roll = 0;
+      return {...storyPass(chapter,phone,ratio), bank:0, roll:0, moving:false};
+    }
+    const dt = elapsed>.12 ? 1/60 : Math.max(.001,elapsed);
+    lag = Math.min(.105, Math.max(0,lag+gap))*Math.exp(-dt/.075);
+    pace += (Math.min(3,Math.max(0,gap/dt))-pace)*(1-Math.exp(-dt/.09));
+    const pass = storyPass(chapter-lag,phone,ratio);
+    // Steer just ahead of the hull. Relax the nose toward vertical on stops.
+    const lead = storyPass(chapter-lag+Math.min(.12,pace*.065),phone,ratio);
+    const aim = lead.bank*(.18+.82*Math.tanh(pace*1.8));
+    const wing = .19*Math.tanh((aim-bank)/10)+.065*aim/38;
+    bank += (aim-bank)*(1-Math.exp(-dt/.07));
+    roll += (wing-roll)*(1-Math.exp(-dt/.095));
+    const moving = lag>.00012 || pace>.002 || Math.abs(aim-bank)>.05 || Math.abs(wing-roll)>.001;
+    if (!moving) {
+      lag = pace = 0;
+      bank = pass.bank*.18;
+      roll = .065*bank/38;
+    }
+    return {...pass, bank, roll, moving};
+  };
+}
+
+// Finish the last turn below the fixed horizon. Once captured, accelerate along
 // a quadratic curve and point the nose along its tangent through the warp.
 export function portalPass(x: number, y: number, bank: number, phone: boolean,
   aspect: number, holeY: number, approach: number, dive: number) {
-  const dx = (phone ? 29 : 62) - x;
-  const dy = .255 - y;
-  const startX = x + dx*approach*approach;
+  // Aim just below the rim before the automatic pull, including on phones.
+  const dx = (phone ? 55 : 52) - x;
+  const dy = Math.max(phone ? .265 : .255, holeY+.182) - y;
+  const startX = x + dx*ease(approach);
   const startY = y + dy*ease(approach);
   const span = 50 - startX;
   const rise = startY - holeY;
-  const aim = Math.atan2(span*aspect*(1.4-.8*dive)/100, rise*(.55+.9*dive)) * 180/Math.PI;
+  const aim = Math.atan2(span*aspect*(1.12-.24*dive)/100, rise*(.85+.30*dive)) * 180/Math.PI;
   return {
-    x: startX + span*dive*(1.4-.4*dive),
-    y: startY - rise*dive*(.55+.45*dive),
+    x: startX + span*dive*(1.12-.12*dive),
+    y: startY - rise*dive*(.85+.15*dive),
     bank: bank + (aim-bank)*ease(approach),
   };
 }

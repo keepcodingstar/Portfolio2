@@ -84,8 +84,10 @@ const WORK_EDGE = [
 // big); on the signal each slides OUT to its resting place — a left/right part.
 const CLOUD_SCALE = 1.5; // global size multiplier on every cloud (1 = original)
 const SIDE_SPREAD = 1.2; // push resting clouds outward to the sides (×rest x, 1 = none)
-const SETTLE_DUR = 1.6; // seconds — one cloud's slide from cover → rest
-const STAGGER_SPAN = 0.5; // seconds — centre clouds part first, the edges last
+// Include the centre-out stagger in the 450 ms reveal budget.
+const PART_DURATION = 0.45;
+const STAGGER_SPAN = 0.04;
+const SETTLE_DUR = PART_DURATION - STAGGER_SPAN;
 const COVER_X = 0.15; // start x = rest x × this — bunched near centre to cover
 const COVER_LIFT = 7.0; // floor clouds start THIS far ABOVE rest — enough to cover
 //                         the centre at the start, then settle straight DOWN to the
@@ -101,7 +103,7 @@ const BANK_PARALLAX = 0.42;
 const MAX_ABS_X = Math.max(...BANK.map((c) => Math.abs(c.pos[0])));
 
 const clamp01 = (p: number) => (p < 0 ? 0 : p > 1 ? 1 : p);
-// smooth on BOTH ends — the "amazing smooth" feel for the curtain parting
+// Keep the scroll-driven climb independent from the opening motion.
 const easeInOutCubic = (p: number) =>
   p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 
@@ -122,6 +124,7 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
   const workGroup = useRef<THREE.Group>(null);
   const skyMid = useRef(0);
   const introStart = useRef<number | null>(null);
+  const canvas = useThree((state) => state.gl.domElement);
   const positioned = useRef(false);
   // drei <Clouds> batches every cloud into one instanced mesh; when that mesh's
   // bounding sphere leaves the camera frustum the WHOLE batch is culled at once,
@@ -142,10 +145,16 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
     const unsubscribe = addAfterEffect(() => {
       if (!positioned.current) return;
       unsubscribe();
+      // If the safety deadline already lifted the cover, blend the late
+      // canvas into the visible page instead of flashing a second curtain.
+      const root = document.documentElement;
+      if (animate && (!root.classList.contains('pl-cover') || root.classList.contains('pl-reveal'))) {
+        canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: PART_DURATION * 1000, easing: 'ease-in-out' });
+      }
       window.dispatchEvent(new Event('clouds:ready'));
     });
     return unsubscribe;
-  }, []);
+  }, [canvas, animate]);
 
   useIsomorphicLayoutEffect(() => {
     const measure = () => {
@@ -193,7 +202,10 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
     // last — so the cover parts left/right. SPA returns skip the curtain while
     // retaining ambient drift; reduced motion also skips straight to rest.
     const t = state.clock.getElapsedTime();
-    if (intro && entered && animate && introStart.current === null) introStart.current = t;
+    if (intro && entered && animate && introStart.current === null) {
+      // A late first draw joins the scene at rest.
+      introStart.current = positioned.current ? t : t - PART_DURATION;
+    }
 
     for (let i = 0; i < BANK.length; i++) {
       const node = cloudRefs.current[i];
@@ -211,7 +223,9 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
       } else {
         // centre-out: clouds nearer the middle (small |rawX|) start parting first
         const delay = STAGGER_SPAN * (Math.abs(rawX) / MAX_ABS_X);
-        e = easeInOutCubic(clamp01((t - introStart.current - delay) / SETTLE_DUR));
+        // Smoothstep has half the peak speed of the old piecewise cubic.
+        const progress = clamp01((t - introStart.current - delay) / SETTLE_DUR);
+        e = progress * progress * (3 - 2 * progress);
       }
 
       const [ox, oy, oz] = coverOffset(rx, BANK[i].top);
@@ -341,8 +355,6 @@ export default function CloudField({ className }: { className?: string }) {
 
   return (
     <div className={className} aria-hidden>
-      {/* The loader owns the first reveal; the canvas doesn't run a second,
-          competing fade. SPA returns render directly in the resting pose. */}
       <div
         style={{
           position: 'absolute',

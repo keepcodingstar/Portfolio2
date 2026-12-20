@@ -2,7 +2,7 @@
 // https://science.nasa.gov/3d-resources/space-shuttle-a/
 import {
   AdditiveBlending, CylinderGeometry, DirectionalLight, Group, HemisphereLight,
-  Mesh, OrthographicCamera, Scene, ShaderMaterial, WebGLRenderer, Object3D,
+  Mesh, OrthographicCamera, Scene, ShaderMaterial, WebGLRenderer, Object3D, Vector2, type Material,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -15,11 +15,12 @@ function ease(value: number, from: number, to: number) {
 
 // In the GLB every engine points along local +Z. Keep the light attached to
 // its bell during banking, then coast through orbit.
-function exhaust() {
-  const geometry = new CylinderGeometry(.72, .08, 1, 16, 1, true);
+function exhaust(solid = false) {
+  const geometry = new CylinderGeometry(solid ? 1.31 : .72, solid ? .52 : .08, 1, 24, 1, true);
   geometry.translate(0, -.5, 0).rotateX(-Math.PI / 2);
   const material = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending,
+    uniforms: { solid: {value:solid}, power: {value:1} },
     vertexShader: `
       varying vec2 vUv;
       void main(){
@@ -27,22 +28,38 @@ function exhaust() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
+      uniform bool solid;
+      uniform float power;
       varying vec2 vUv;
       void main(){
         float t = vUv.y;
         float diamonds = .82 + .18 * cos(25. * t);
         vec3 blue = vec3(.09,.45,1.);
         vec3 hot = mix(blue, vec3(.94,1.,1.), smoothstep(.52,.98,t));
-        gl_FragColor = vec4(hot, smoothstep(.04,.9,t)*diamonds);
+        // Bright white core, amber fringe on the solid motors, blue on the orbiter.
+        float facing = abs(sin(6.283185 * vUv.x));
+        float centre = 1.0 - smoothstep(.3,1.,facing);
+        if(solid) {
+          hot = mix(vec3(1.,.29,.045), vec3(1.,.96,.77), smoothstep(.24,.98,t)*(.38+.62*centre));
+          diamonds = .95 + .05*cos(34.*t);
+        }
+        gl_FragColor = vec4(hot, power * smoothstep(.015,.82,t)*diamonds*(.44+.56*centre));
       }`,
   });
   const jets = new Group();
-  for (const [x,y] of [[-1.16,.39],[1.32,.39],[.08,1.57]]) {
+  // Nozzle lips in the source GLB, measured along the positive Z axis.
+  const bells = solid ? [[-4.83,-1.38,28.74],[4.91,-1.38,28.74]]
+    : [[-1.16,.39,25.36],[1.32,.39,25.36],[.08,1.57,25.36]];
+  for (const [x,y,z] of bells) {
     const plume = new Mesh(geometry, material);
-    plume.position.set(x,y,25.36);
+    plume.position.set(x,y,z);
     jets.add(plume);
   }
-  return jets;
+  return { jets, fire(power:number, length:number) {
+    jets.visible = power > 0;
+    material.uniforms.power.value = power;
+    for (const jet of jets.children) jet.scale.z = length * power;
+  }};
 }
 
 // The NASA model combines both solid boosters in each material mesh.
@@ -105,10 +122,50 @@ function fallingPart(scene:Scene,part:Object3D,side:number){
   };
 }
 
+// The local +Z axis runs nose to engines (-2.08 to 25.81 in this GLB).
+// Pull each vertex independently. The nose falls first, the wings pinch
+// inward, then the last engine crosses the same point as the nose.
+function tidalField() {
+  const pull = { value: 0 };
+  const sink = { value: 0 };
+  const focus = { value: new Vector2() };
+  function apply(material: Material) {
+    material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, { uPull:pull, uSink:sink, uFocus:focus });
+      shader.vertexShader = `
+        uniform float uPull, uSink;
+        uniform vec2 uFocus;
+      ` + shader.vertexShader.replace('#include <project_vertex>', `
+        #include <project_vertex>
+        if (uPull > 0.0) {
+          float nose = clamp((25.81 - position.z) / 27.89, 0.0, 1.0);
+          float advance = uPull * (65.0*nose*nose - 5.0) + 30.0*uSink;
+          float y = mvPosition.y + advance;
+          float remaining = max(0.0, uFocus.y - y);
+          float along = clamp(y / max(1.0, uFocus.y), 0.0, 1.0);
+          float width = inversesqrt(1.0 + uPull*(1.1 + 6.0*nose));
+          // Curve the stretched tip off the tangent toward the centre.
+          // Collapse the cross section as it crosses, without a global fade.
+          float pinch = smoothstep(0.0, 18.0, remaining);
+          mvPosition.x = mvPosition.x * width * pinch + uFocus.x * along * along;
+          mvPosition.y = min(y, uFocus.y);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `);
+    };
+  }
+  function update(phase: number, x = 0, y = 0) {
+    pull.value = ease(phase,.22,.84);
+    sink.value = ease(phase,.79,1);
+    focus.value.set(x,y);
+  }
+  return { apply, update };
+}
+
 export type FlightPose = {
   turn: number; release: number; separation: number; progress: number;
-  capture: number; launch: number; bank: number; still: boolean;
-  drift?: number; stall?: { pitch: number; roll: number };
+  capture: number; targetX?: number; targetY?: number; launch: number; bank: number; still: boolean;
+  enginePower?: number; wing?: number; drift?: number; stall?: { pitch: number; roll: number };
 };
 
 export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
@@ -129,10 +186,10 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   rim.position.set(4,-2,1);
   const pivot = new Group();
   const hull = new Group();
-  const jets = exhaust();
+  const main = exhaust(), boosters = exhaust(true);
   hull.rotation.x = Math.PI/2;
   hull.add(model.scene);
-  model.scene.add(jets);
+
   pivot.add(hull);
   scene.add(pivot, key, rim, new HemisphereLight(0xe5efff,0x799ad1,1));
 
@@ -141,16 +198,20 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   const dropTank=fallingPart(scene,model.scene.getObjectByName('pCylinder8')!,0);
   const [left,right]=splitBoosters(model.scene.getObjectByName('polySur157')!);
   const dropLeft=fallingPart(scene,left,-1),dropRight=fallingPart(scene,right,1);
-  let extended=false;
+  let extended=false, diving=false;
+  const tide = tidalField();
   model.scene.traverse(part => {
-    if (!(part instanceof Mesh) || part.parent===jets) return;
+    if (!(part instanceof Mesh)) return;
     for (const material of [part.material].flat()) {
+      tide.apply(material);
       if (material.name==='shuttlesrbsande6') material.color.set(0xc16930);
       else if (/^(blinn[346]SG|lambert(9|18|20)SG)$/.test(material.name)) material.color.set(0x253344);
       else if (/^(blinn1SG|lambert5SG|anisotropic1SG)$/.test(material.name)) material.color.set(0x0c1b2f);
       else material.color.set(0xd2d9df);
     }
   });
+
+  model.scene.add(main.jets,boosters.jets);
 
   // Air loads excite a damped spring. A burst of scrolling imparts energy;
   // the small residual bank and heave settle without an idle render loop.
@@ -185,6 +246,17 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
       renderer.setSize(360,Math.min(4096,480*factor),false);
       renderer.domElement.style.height=182*factor+'%';
     }
+    // Make room above the nose, maintaining the original model scale and
+    // anchor. The staging viewport extends in the opposite direction.
+    if (!diving && capture > 0) {
+      diving = true;
+      camera.top = 96;
+      camera.updateProjectionMatrix();
+      renderer.setSize(360,864,false);
+      renderer.domElement.style.height = '327.6%';
+      renderer.domElement.style.top = '-167.6%';
+    }
+    tide.update(capture,pose.targetX,pose.targetY);
     const distance=32-camera.bottom;
     dropLeft(release,distance);
     dropRight(release,distance*.96);
@@ -194,16 +266,14 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
     // Pitch into an unpowered glide once the external tank is clear.
     // The final capture takes over again near the event horizon.
     const glide = Math.max(ease(p,.24,.45),turn*.78)*clearance*(1-capture);
-    const pitch = .13+.49*glide - capture*1.34 + .024*load*Math.cos(t*23);
+    const pitch = .13+.49*glide + .024*load*Math.cos(t*23);
     const axial = .16*ease(p,.32,.48) + bank*(.014-.008*glide) - .38*glide + .76*Math.sin(pose.turn*Math.PI);
-    pivot.rotation.set(pitch, axial+roll, pose.turn*Math.PI, 'ZXY');
+    pivot.rotation.set(pitch, axial+roll+(pose.wing ?? 0), pose.turn*Math.PI, 'ZXY');
     pivot.scale.setScalar(1+clearance*.37);
     pivot.position.set(0, load*(.45*Math.sin(t*27)+.18*Math.sin(t*46)),0);
-    const power = still ? 0 : (separation > 0 || turn > 0 ? 0 : 1-ease(p,.20,.225))+Math.sin(capture*Math.PI);
-    jets.visible = power>0;
-    for (const jet of jets.children) {
-      jet.scale.z = power*(17 + load*1.8*Math.sin(t*39));
-    }
+    const power = still || turn || separation || pose.stall ? 0 : pose.enginePower ?? 0;
+    main.fire(power, 17 + load*1.8*Math.sin(t*39));
+    boosters.fire(release ? 0 : power*(1-ease(p,.097,.12)), 22 + load*1.6*Math.cos(t*31));
     if (pose.stall) {
       // Screen-space heading comes from the host. Tilt about the wings
       // and fuselage independently as the orbiter runs out of lift.
@@ -234,11 +304,17 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   return (next: FlightPose) => {
     const delta = Math.abs(next.progress-pose.progress) + .12*Math.abs(next.launch-pose.launch);
     if (previous && !delta && pose.drift===next.drift && next.capture===pose.capture &&
+        (!next.capture || (pose.targetX===next.targetX && pose.targetY===next.targetY)) &&
         pose.stall?.pitch===next.stall?.pitch && pose.stall?.roll===next.stall?.roll &&
-        pose.bank===next.bank && next.still===pose.still && pose.turn===next.turn &&
-        pose.release===next.release && pose.separation===next.separation) return;
+        pose.bank===next.bank && pose.wing===next.wing && next.still===pose.still && pose.turn===next.turn &&
+        pose.enginePower===next.enginePower && pose.release===next.release && pose.separation===next.separation) return;
     energy = Math.min(1,energy+delta*38);
     pose=next;
-    if (!frame) frame=requestAnimationFrame(draw);
+    // The host is moving this frame. A deferred render would aim at the
+    // previous frame's centre during the fastest part of the plunge.
+    if (next.capture > 0) {
+      cancelAnimationFrame(frame);
+      draw(performance.now());
+    } else if (!frame) frame=requestAnimationFrame(draw);
   };
 }

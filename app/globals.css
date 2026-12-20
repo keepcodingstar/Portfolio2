@@ -308,40 +308,35 @@ a { color: inherit; text-decoration: none; }
 /* =================================================================
    PRELOADER — a white field with a counting number, then lifts
    ================================================================= */
-/* The clouds belong to the page (<CloudField/>) and are VISIBLE behind the count
-   the whole time — a soft full cover. This intro layer is only a faint bright
-   haze: it lets the cloud cover read through while keeping the counting number
-   crisp, and softens the blue sky in the instant before the WebGL cover paints.
-   It fades out PROMPTLY as the count lands and the clouds scatter to the hero. */
-/* Pre-paint intro cover. Set on <html> by an inline script in layout.tsx BEFORE
-   the page markup parses, so the server-rendered site is hidden from the very
-   first frame — no flash of the page before the client-side intro mounts. It
-   sits above the clouds (40) + haze (95) but below the loader number (97), and
-   <Preloader/> cross-fades it out (.pl-reveal) once the React intro is up. */
+/* The first painted clouds dissolve in behind the digits. Both fades start
+   gently so a slow frame doesn't expose most of the scene in one step. */
 html.pl-cover body::before {
   content: ''; position: fixed; inset: 0; z-index: 96; pointer-events: none;
   background: radial-gradient(128% 86% at 50% 40%, #ffffff 0%, #f4faff 52%, #e9f5fd 100%);
-  opacity: 1; transition: opacity 0.8s cubic-bezier(.22, 1, .36, 1);
 }
-html.pl-cover.pl-reveal body::before { opacity: 0; }
-
-.pl-sky {
-  position: fixed; inset: 0; z-index: 95;
-  background:
-    radial-gradient(128% 86% at 50% 40%,
-      rgba(255, 255, 255, 0.42) 0%,
-      rgba(255, 255, 255, 0.16) 44%,
-      rgba(233, 245, 253, 0) 76%);
-  transition: opacity 0.65s ease;
+html.pl-cover.pl-reveal body::before {
+  animation: intro-uncover .65s cubic-bezier(.4, 0, .28, 1) both;
 }
-.pl-sky.hide { opacity: 0; }
+@keyframes intro-uncover { from { opacity: 1; } to { opacity: 0; } }
 
 .loader-core {
   position: fixed; inset: 0; z-index: 97;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+  background: radial-gradient(128% 86% at 50% 40%,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.16) 44%,
+    rgba(233, 245, 253, 0) 76%);
 }
-.loader-core.hide { opacity: 0; transform: translateY(-10px) scale(0.97); }
+body:not(.preloading) .loader-core {
+  animation: intro-exit .36s cubic-bezier(.35, 0, .25, 1) both;
+}
+@keyframes intro-exit { from { opacity: 1; } to { opacity: 0; } }
+/* Only soften the small number, never blur a full viewport of WebGL. */
+body:not(.preloading) .loader-core .loader-num {
+  transform: translateY(-16px) scale(.975);
+  filter: blur(5px);
+  transition: transform .36s cubic-bezier(.22, .6, .24, 1), filter .32s ease-in-out;
+}
 .loader-num {
   display: flex; align-items: flex-end; justify-content: center;
   font-family: var(--display); font-weight: 400;
@@ -383,6 +378,11 @@ html.pl-cover.pl-reveal body::before { opacity: 0; }
   border-radius: 20px;              /* a labelled menu panel, not a skinny pill */
   max-height: calc(100vh - 1rem);
   transition: opacity 0.6s ease 0.2s, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.preloading) .loader-core ~ .altitude-content .navbar:not(.is-tucked) {
+    transition: opacity .4s ease-in-out .2s, transform .45s cubic-bezier(.22, .61, .36, 1) .2s;
+  }
 }
 /* the nav stays out of sight (and nudged out to the right) for the whole intro;
    only the reveal at the end animates in. */
@@ -1055,6 +1055,12 @@ body.preloading .zone-space { overflow-y: clip; }
     #000 0%, #000 78%, rgba(0,0,0,0.6) 90%, rgba(0,0,0,0) 100%);
           mask-image: linear-gradient(to bottom,
     #000 0%, #000 78%, rgba(0,0,0,0.6) 90%, rgba(0,0,0,0) 100%);
+}
+/* A slow image can decode after its parent has already faded in. */
+@media (prefers-reduced-motion: no-preference) {
+  .sky-portrait-img, .sky-bank, .sky-puff { transition: opacity .45s ease-in-out; }
+  .sky-portrait-img:not([data-loaded]),
+  #zone-sky[data-waiting-for-clouds] :is(.sky-bank, .sky-puff) { opacity: 0; }
 }
 @keyframes skyPortraitFloat {
   0%, 100% { transform: translateY(0) rotate(0deg); }
@@ -2173,6 +2179,8 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
     transition-duration: 0.001ms !important;
   }
   body { opacity: 1; }
+  .loader-core { display: none; }
+  .navbar { transition: none; }
   .fc-arrow { animation: none; }
   .sky-portrait { animation: none; }
   :is(.sky-resume, .work-all, .footer-socials a, .footer-links a, .footer-links button, .footer-mark-btn):active { scale: 1; }
@@ -2216,7 +2224,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   .dock-mist {
     display:block;pointer-events:none;position:fixed;inset:auto 0 0;
     height:calc(6rem + env(safe-area-inset-bottom,0px));z-index:119;
-    opacity:0;transition:opacity .26s ease;
+    opacity:0;transition:opacity .55s ease-in-out;
   }
   body:not(.preloading) .dock-mist:not(:has(+ .is-tucked)) {opacity:1}
   .dock-mist i {position:absolute;inset:0;backdrop-filter:blur(var(--r));-webkit-backdrop-filter:blur(var(--r));mask-image:linear-gradient(transparent var(--start),black calc(var(--start) + 28%))}
@@ -2370,7 +2378,10 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   --origin:72lvh;
   --print-unit:min(1vw,1.75lvh);
   --step:calc(39*var(--print-unit));
-  height:calc(148lvh + 10.86*var(--step));
+  /* Leave the same clearance above the last chapter when the tape hits
+     its minimum offset on a short landscape screen. */
+  --tape-clearance:max(0px,21rem - 48lvh);
+  height:calc(161lvh + 9.86*var(--step) + var(--tape-clearance));
   isolation:isolate;
 }
 /* Depth order, back to front: sky, far prints, the shuttle, notes and near prints. */
@@ -2385,12 +2396,33 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .orbit {background:radial-gradient(ellipse at 42% 106%,#142545,#050918 64%,#02040c);opacity:var(--dark)}
 .orbit::after {opacity:calc(.74 * var(--space-stars,0));mask-image:none;background-position:0 var(--stars-y)}
 .orbit::before {content:"";background:url(/journey/stars.svg) 173px var(--near-y)/1610px auto;opacity:calc(.36 * var(--space-stars,0))}
-.moon-pass,.satellite-pass {position:absolute;background:center/contain no-repeat}
-.satellite-pass {width:min(21vw,290px);aspect-ratio:1.6;background-image:url(/space/satellite.png);top:0;left:0;transform:translate(calc(135vw * var(--sat) - 28vw),calc(28vh * var(--sat) - 9vh)) rotate(calc(-24deg + 54deg * var(--sat)));opacity:.82}
-.moon-pass {width:min(21vw,36vh);aspect-ratio:1;right:-5%;top:-39vh;transform:translateY(calc(131vh * var(--moon)));border-radius:50%;background:radial-gradient(circle at 73% 64%,#080e20 43%,#202e4b 64%,#899cbb 73%,#deeaff 78%);box-shadow:-5px -6px 36px #86adff26}
+/* Each object has a permanent spot on the chapter rail. Only its child
+   moves under the drift/throw simulation. */
+.story-objects {position:absolute;inset:0;pointer-events:none}
+[data-orbit] {
+  position:absolute;translate:-50% 50%;
+  bottom:calc(var(--origin) + var(--at)*var(--step));
+  width:clamp(66px,9vw,146px);
+}
+[data-orbit=moon] {left:81%;--at:1.07;width:clamp(144px,19vw,360px)}
+[data-orbit=satellite] {left:28%;--at:.47;width:clamp(108px,13vw,198px)}
+[data-orbit=telescope] {left:78%;--at:2.17}
+[data-orbit=station] {left:14%;--at:4.18;width:clamp(92px,12vw,188px)}
+[data-orbit=capsule] {left:79%;--at:5.91}
+[data-orbit=probe] {left:30%;--at:9.36}
+.moon-pass {background:url(/hero/moon-window.png) center/contain no-repeat;opacity:.87}
+.satellite-pass {background:url(/space/satellite.png) center/contain no-repeat;aspect-ratio:2.18}
+@media(max-width:699px) and (orientation:portrait) {
+  [data-orbit=moon] {left:76%;--at:1.32;width:36vw}
+  [data-orbit=satellite] {left:18%;--at:.28;width:29vw}
+  [data-orbit=telescope] {left:52%;--at:3.27;width:17vw}
+  [data-orbit=station] {left:79%;--at:4.59;width:22vw}
+  [data-orbit=capsule] {left:77%;--at:6.28;width:20vw}
+  [data-orbit=probe] {left:14%;--at:9.22;width:18vw}
+}
 .rocket {position:absolute;z-index:1;left:var(--ship-x);top:var(--ship-y);width:min(7.7vw,12vh);aspect-ratio:212/310;opacity:var(--visible);transform:translate(-50%,-50%) rotate(var(--bank)) scale(var(--depth))}
 .rocket:not(:has(canvas)):after {content:"";transform:rotate(var(--turn,0deg));position:absolute;inset:0;background:url(/journey/orbiter.svg) center/contain no-repeat;filter:drop-shadow(0 3px 6px #03162e70)}
-.rocket i {position:absolute;top:92%;left:29%;width:15%;height:68%;opacity:var(--thrust);background:radial-gradient(ellipse 50% 100% at 50% 0,#fff 14%,#b9f6ff 30%,#398fffaa 64%,transparent);filter:drop-shadow(0 0 5px #77deff)}
+.rocket i {position:absolute;top:92%;left:29%;width:15%;height:68%;opacity:var(--thrust);background:radial-gradient(ellipse 50% 100% at 50% 0,#fff 14%,#b9f6ff 30%,#398fffaa 64%,transparent)}
 .rocket i:nth-child(2){left:42%;top:96%;width:16%;height:85%}
 .rocket i:last-child{left:56%}
 .rocket:has(canvas) i {display:none}
@@ -2424,9 +2456,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .story-note a:hover {text-decoration-color:white}
 .story-note a:focus-visible {outline:2px solid white;outline-offset:5px}
 .story-sticker {
-  --press:0;
-  --lift:calc(1 - var(--press));
-  --side:1;
   height:0;transform:translateX(-50%) rotate(var(--angle));
 }
 /* The same cloud texture at three distances from the camera. */
@@ -2457,7 +2486,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 
 @font-face {font-family:Caveat;src:url(/fonts/caveat.woff2) format('woff2');font-weight:500;font-display:swap}
 .chapter {display:block;font:400 clamp(12px,1vw,17px)/1.3 var(--sans);color:#fff9df;letter-spacing:.04em;margin-bottom:1em}
-.story-sticker:nth-child(even) {--side:-1}
 .paper {
   position:relative;translate:0 -50%;display:block;width:100%;padding:4% 4% 2.5%;
   margin:0;color:#28241d;text-align:left;
@@ -2465,38 +2493,40 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   border-radius:1px;box-shadow:inset 0 -1px 1px #b7ac98,0 2px 4px #0004,2px 10px 20px -8px #0009;
   container-type:inline-size;scroll-margin-block:25vh;
 }
+.podcast-print a {display:block;pointer-events:auto}
+.podcast-print a::after {content:"";position:absolute;inset:0;z-index:2}
+.podcast-print video {display:block;width:100%;height:auto}
 .paper img {display:block;width:100%;height:auto;max-height:119cqw;object-fit:cover;filter:contrast(.97) saturate(.93)}
-.paper figcaption {display:block;white-space:nowrap;overflow:hidden;font:500 clamp(13px,10.7cqw,33px)/1.25 Caveat,cursive;margin:2.8% 2% 0;transform:rotate(-1.4deg)}
+.paper :is(figcaption,.edge-caption) {display:block;white-space:nowrap;overflow:hidden;font:500 clamp(13px,10.7cqw,33px)/1.25 Caveat,cursive;margin:2.8% 2% 0;transform:rotate(-1.4deg)}
 .paper::before {
   content:"";position:absolute;z-index:1;top:-4%;left:31%;width:33%;height:clamp(10px,1.4vw,26px);
   background:repeating-linear-gradient(92deg,#ffffff1c 0 1px,transparent 1px 4px),#e6eca6cd;
-  transform:rotate(-4deg) scaleX(var(--press));transform-origin:left;
+  transform:rotate(-4deg);transform-origin:left;
   clip-path:polygon(1% 0,99% 0,98% 15%,100% 32%,98% 46%,100% 64%,99% 80%,100% 100%,0 100%,1% 82%,0 60%,2% 39%,0 21%);
 }
-.story-sticker:nth-child(3n) .paper::before {left:76%;top:2%;transform:rotate(44deg) scaleX(var(--press))}
-.story-sticker:nth-child(4n) .paper::before {top:69%;left:-2%;transform:rotate(74deg) scaleX(var(--press))}
+.story-sticker:nth-child(3n) .paper::before {left:76%;top:2%;transform:rotate(44deg)}
+.story-sticker:nth-child(4n) .paper::before {top:69%;left:-2%;transform:rotate(74deg)}
+/* A stationary original preserves layout and alt text while the sheet flies. */
+.flying-sheet {position:absolute;inset:0;opacity:0}
+.flying-sheet .paper {position:absolute;inset:0 0 auto;box-shadow:none}
+.flying-sheet .paper::before {display:none}
+.flying-sheet .paper::after {
+  content:"";position:absolute;inset:0;opacity:var(--bend);
+  background:linear-gradient(var(--across),transparent var(--contact),
+    #fff2 calc(var(--contact) + 24%),#20180d33 calc(var(--contact) + 71%));
+}
 @media(prefers-reduced-motion:no-preference){
-  .paper {
-    transform-origin:50% 12%;
-    transform:perspective(900px) translate3d(calc(var(--side)*var(--lift)*27vw),calc(var(--lift)*-34lvh),calc(var(--lift)*180px))
-      rotateX(calc(var(--lift)*-40deg)) rotateY(calc(var(--side)*var(--lift)*24deg)) rotateZ(calc(var(--side)*var(--lift)*24deg));
-  }
-  .paper::after {
-    content:"";position:absolute;inset:0;pointer-events:none;
-    background:linear-gradient(158deg,transparent 36%,#fff6 42%,#21151144 48%,#fefbf2 50%,#d8d0c2 65%);
-    background-size:210% 210%;
-    background-position:calc(var(--lift)*58%) calc(var(--lift)*64%);
-    opacity:min(1,calc(var(--lift)*8));
-  }
+  .story-sticker:not([data-pasted]) > .paper {opacity:0}
+  .story-sticker[data-pasted=true] > .paper::before {animation:stick-tape 160ms ease-out both}
+  @keyframes stick-tape {from {scale:0 1} to {scale:1 1}}
 }
 @media(max-width:699px) and (orientation:portrait){
-  .story-rail {--print-unit:min(1vw,.6lvh);--origin:67lvh;--step:calc(159*var(--print-unit));height:calc(122lvh + 11.24*var(--step))}
+  .story-rail {--print-unit:min(1vw,.6lvh);--origin:67lvh;--step:calc(159*var(--print-unit));height:calc(135lvh + 10.24*var(--step))}
   .story-note,.story-sticker {left:calc(var(--mx) + var(--mdx,0)*var(--print-unit));width:calc(var(--mw)*var(--print-unit));bottom:calc(var(--origin) + var(--mobile-altitude)*var(--step) + var(--mdy,0)*var(--print-unit))}
   .story-note {font-size:clamp(18px,calc(var(--print-unit)*5.5),36px);text-align:center}
   .story-note a {margin:10px auto 0}
   .story-timeline {display:none}
   .rocket {width:min(12vw,7.5svh)}
-  .satellite-pass {width:28vw}
 
 
   .sky-cloud-bank {perspective-origin:90% 21%}
@@ -2538,13 +2568,12 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   @keyframes lift-print {from {opacity:0;transform:perspective(900px) translateZ(-220px) rotateX(12deg) rotateZ(-4deg)}}
 }
 #zone-blackhole {
-  position:absolute;inset:0;background:none;opacity:var(--hole-in,0);pointer-events:none;
-  transform:translateY(var(--apex-shift,0%));z-index:1;--script:Caveat,cursive;
+  position:absolute;inset:0 0 auto;height:100lvh;background:none;pointer-events:none;
+  z-index:0;--script:Caveat,cursive;
 }
-.bh-stage {transform:translate(-50%,-42%) rotate(-15deg) scale(var(--hole-size,1))}
 @media(max-width:1024px) {
-  .bh-stage {transform:translate(-50%,-30%) rotate(-12deg) scale(var(--hole-size,1))}
-  .bh-caution {top:32lvh}
+  .bh-caution {top:clamp(15rem,42lvh,28rem)}
+  .story-rail {--tape-clearance:max(0px,15rem - 42lvh)}
   .bh-note {right:5%;top:15lvh}
   .bh-note__text {font-size:clamp(21px,5.6vw,33px)}
   .bh-note__arrow {width:11vw;margin-right:6vw}
@@ -2553,24 +2582,23 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .bh-tape {justify-content:center}
 .bh-tape__text {text-align:center}
 .bh-tape__text {font-size:clamp(9px,.88vw,16px);mix-blend-mode:normal;background:#171408;color:#ffda48;line-height:1.45}
-@media(min-width:1025px){.bh-caution {top:min(40vh,24rem)}}
-.bh-stage:not(:has(canvas)) {background:radial-gradient(closest-side,#000 26%,#ffeaba 27%,#f2a65388 28%,#ffb45522 32%,transparent 52%)}
-#zone-blackhole :is(.bh-note,.bh-caution,.bh-eyebrow) {opacity:var(--enter,0)}
+@media(min-width:1025px){.bh-caution {top:clamp(21rem,48lvh,36rem)}}
+.bh-stage:not(:has(canvas)) {background:radial-gradient(closest-side,#000 29%,#ffeaba 30%,#f2a65388 31%,#ffb45522 36%,transparent 52%)}
+#zone-blackhole :is(.bh-note,.bh-caution,.bh-eyebrow,.bh-tape,.bh-tape__text) {
+  opacity:1; animation:none; transition:none;
+}
+#zone-blackhole .bh-caution:disabled {opacity:1;filter:none}
+#zone-blackhole .bh-caution::before {bottom:50%;height:max(58lvh,22rem)}
+#zone-blackhole .bh-caution::after {display:none}
 .bh-caution {z-index:3}
 .bh-caution:disabled {pointer-events:none}
-.moon-pass {
-  right:10%;top:-27vh;width:min(16vw,22vh);transform:translateY(calc(172vh * var(--moon)));
-  background:url(/hero/moon-window.png) center/contain no-repeat;box-shadow:none;
-  filter:drop-shadow(-4px -4px 22px #aacdff29);
-}
-
 .cloudfield::before {
   content:"";position:absolute;inset:0;opacity:var(--climb,0);
   background:linear-gradient(165deg,#071938 0%,color-mix(in srgb,var(--zenith),#102c63 48%) 45%,var(--upper) 88%,var(--horizon));
 }
 .cloudfield>div {filter:brightness(calc(1 - var(--climb,0)*var(--stars,0)*.61 - var(--cloud-dim,0))) sepia(calc(.19*var(--sunset,0)*var(--climb,0)))}
 .ascent {background:linear-gradient(150deg,#122d5238,#06234e0c)}
-.cloudfield>div {opacity:calc(1 - var(--shade,0)*.52 - var(--cloud-fade,0))}
+.cloudfield>div {opacity:calc(1 - var(--shade,0) - var(--cloud-fade,0))}
 .story-note {text-shadow:0 1px 6px #0b204daa,0 3px 16px #041d4c55}
 .corridor {background:#030409;overflow:hidden;isolation:isolate}
 .corridor>canvas,.hall {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -2583,9 +2611,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .window-focus :is(a,button) {text-decoration:underline;text-underline-offset:6px}
 @media(prefers-reduced-motion:no-preference) {
  .window-focus :is(img,video) {animation:lift-print .46s var(--ease-out)}
-}
-@media(max-width:760px){
- .moon-pass {right:5%;width:30vw;transform:translateY(calc(151vh * var(--moon)))}
 }
 .corridor[data-light=true] {color:#151411;background:#f4f3ef}
 .corridor .window-focus,.corridor #project-archive {color:white}
@@ -2652,18 +2677,11 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .corridor[data-light=false] .hall-title {text-shadow:0 2px 26px #0008}
 .corridor[data-light=false] .hall::after {content:"";position:absolute;inset:0;z-index:10;pointer-events:none;background:radial-gradient(ellipse,#04030200 43%,#0003096e 87%),linear-gradient(0deg,#01030688,transparent 29%)}
 
-.rocket[data-diving=true] canvas {
-  transform-origin:50% 39%;transform:scale(calc(1 - var(--stretch)*.4),calc(1 + var(--stretch)*.72));
-  filter:brightness(calc(1 + var(--stretch)*1.7)) drop-shadow(0 0 calc(8px * var(--stretch)) #86bfff);
+.rocket[data-diving=true] canvas {filter:none}
+.rocket[data-diving=true]:not(:has(canvas))::after {
+  transform:scale(var(--fallback-width),var(--fallback-length));
+  filter:none;
 }
-.rocket[data-diving=true]::before {
-  content:"";position:absolute;top:78%;left:34%;width:32%;height:170%;opacity:var(--stretch);
-  background:radial-gradient(ellipse 49% 96% at 50% 0,#fff 9%,#b9e9ff 18%,#4d98fc99 48%,transparent);
-  transform-origin:50% 0;transform:scaleY(calc(var(--stretch)*1.32));
-}
-.bh-stage::after {content:"";position:absolute;inset:0;opacity:var(--impact);pointer-events:none;
-  background:radial-gradient(ellipse 15% 9% at center,#fffcee,#ffcd80a1 32%,transparent 77%),
-    radial-gradient(ellipse 39% 1.2% at center,#fff,#ffd69260 56%,transparent)}
 
 .corridor .flight-mode,.flight-controls {
   position:absolute;z-index:12;bottom:calc(2.7% + 6px);
@@ -2695,9 +2713,9 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   .corridor[data-flight=false] footer button {width:30px}
 }
 
-.ascent .moon-pass {left:4%;right:auto;opacity:.78}
+
 @media(min-width:700px) and (orientation:portrait){
-  .story-rail {--step:44vw;--origin:64lvh;height:calc(139lvh + 10.86*var(--step))}
+  .story-rail {--step:44vw;--origin:64lvh;height:calc(152lvh + 9.86*var(--step))}
   .rocket {width:10vw}
   .story-note {font-size:2.22vw}
   .story-timeline {display:none}
@@ -2734,7 +2752,10 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   color:#162338;
   --glass-alpha:.76;
 }
-body.preloading .sky-switcher {visibility:hidden}
+@media (prefers-reduced-motion: no-preference) {
+  .sky-switcher {transition:opacity .8s ease-in-out .48s}
+}
+body.preloading .sky-switcher {opacity:0;visibility:hidden;transition:none}
 .sky-switcher::before,.sky-switcher::after {
   content:"";position:absolute;top:50%;pointer-events:none;
 }
@@ -2773,33 +2794,36 @@ body.preloading .sky-switcher {visibility:hidden}
   .sky-edge.up {top:calc(clamp(1.3rem,4vh,2.4rem) + 78px)}
 }
 
-/* Off the clock: die-cut stickers that react when pressed. */
-.story-toy button {display:block;width:100%;pointer-events:auto;cursor:pointer;translate:0 -50%;filter:drop-shadow(0 3px 4px #0005) drop-shadow(0 10px 18px #0004)}
-.story-toy img {display:block;width:100%;height:auto;pointer-events:none}
-.story-toy button:focus-visible {outline:2px solid #fef4d0;outline-offset:6px;border-radius:12px}
+/* The draggable surface remains a button so tapping and keyboard activation
+   can open a photo or book without starting a throw. */
+.story-sticker:is(.story-toy,.edge-photo) {transform:translateX(-50%)}
+[data-float] {
+  display:block;position:relative;width:100%;pointer-events:auto;cursor:grab;
+  user-select:none;touch-action:none;-webkit-touch-callout:none;
+  filter:drop-shadow(1px 7px 9px #0005);
+}
+[data-float]:focus-visible,.photo-hit:focus-visible {outline:2px solid #fef4d0;outline-offset:4px}
+[data-float][data-held] {cursor:grabbing}
+[data-orbit] button:not(.satellite-pass),[data-model] {aspect-ratio:1}
+[data-float]>:is(canvas,img,span) {pointer-events:none}
+.story-toy button,.edge-photo button {translate:0 -50%}
+[data-model] canvas {
+  display:block;width:100%;height:100%;rotate:var(--angle,0deg);
+  position:absolute;inset:0;pointer-events:none;
+}
+[data-model][data-rendered] > :not(canvas) {display:none}
+.story-toy img {width:100%}
+[data-float=pencil] {width:38%;left:31%}
+[data-float=pencil] canvas {width:263%;height:auto;left:-81%;top:50%;translate:0 -50%}
+[data-float=pencil] {aspect-ratio:.38}
+.edge-photo .paper {translate:none}
+.edge-photo button>img {display:block;width:100%;max-height:calc(1.3 * var(--w) * var(--print-unit));object-fit:cover;padding:4%;background:#fff9e8;box-shadow:0 2px 6px #0005}
+.photo-hit {position:absolute;inset:0;z-index:3;pointer-events:auto;cursor:zoom-in}
+.flying-sheet .photo-hit,.story-sticker:not([data-pasted]) .photo-hit {display:none}
 @media(prefers-reduced-motion:no-preference){
-  [data-toy=controller] .is-playing {animation:toy-rumble .5s linear}
-  [data-toy=football] .is-playing {animation:toy-kick 1.1s cubic-bezier(.2,.7,.3,1)}
-  [data-toy=shuttlecock] .is-playing {animation:toy-smash 1.2s cubic-bezier(.3,0,.25,1)}
-  @keyframes toy-rumble {
-    0%,100% {transform:none}
-    10%,50%,90% {transform:translate(-2px,1px) rotate(-2deg)}
-    30%,70% {transform:translate(2px,-1px) rotate(2deg)}
-  }
-  /* Struck from below-left: rises, spins and drops back with a soft landing. */
-  @keyframes toy-kick {
-    0% {transform:none;animation-timing-function:cubic-bezier(.2,.6,.4,1)}
-    12% {transform:translate(-4%,6%) scale(1.04,.94)}
-    48% {transform:translate(22%,-85%) rotate(300deg);animation-timing-function:cubic-bezier(.5,0,.8,.6)}
-    86% {transform:translate(0,3%) rotate(540deg) scale(1.03,.96)}
-    100% {transform:rotate(720deg)}
-  }
-  /* The cork leads: it flips, climbs, hangs, and floats back down. */
-  @keyframes toy-smash {
-    0% {transform:none}
-    10% {transform:translateY(8%) rotate(-12deg)}
-    45% {transform:translate(40%,-120%) rotate(180deg)}
-    60% {transform:translate(46%,-128%) rotate(200deg)}
-    100% {transform:rotate(360deg)}
-  }
+  .story-sticker[data-pasted]>.paper {transition:scale .24s ease-out}
+  .story-sticker[data-pasted]>.paper:has(.photo-hit:hover) {scale:1.045}
+}
+@media(max-width:699px) and (orientation:portrait) {
+  .edge-photo button>img {max-height:calc(1.3 * var(--mw) * var(--print-unit))}
 }

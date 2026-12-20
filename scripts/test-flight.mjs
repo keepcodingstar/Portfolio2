@@ -1,7 +1,8 @@
 // Run with node --test scripts/test-flight.mjs (Node 24).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createFlightPath, orbitalTrack, portalPass, returnPass, storyPass } from '../components/zones/flightPath.ts';
+import { paperCurve } from '../components/zones/paperFlight.ts';
+import { createFlightPath, createStoryGlide, orbitalTrack, portalPass, returnPass, storyPass } from '../components/zones/flightPath.ts';
 
 function flight() {
   const advance = createFlightPath();
@@ -78,17 +79,17 @@ test('the shuttle eases left after launch and keeps climbing throughout orbit', 
   }
 });
 
-test('the straight launch gives way to banked flybys over and behind the prints', () => {
+test('the arc keeps depth changes over and behind the prints', () => {
   for (const [phone, ratio] of [[false,100/39], [false,100/44], [true,100/159]]) {
     const track = q => storyPass(q, phone, ratio);
-    const [start, end, behind, over] = phone ? [3.3, 11.8, 5.4, 6.4] : [2.25, 11.15, 4.92, 5.95];
+    const [start, end, behind, over] = phone ? [3.3, 10.8, 5.4, 6.4] : [1.3, 10.15, 4.92, 5.95];
     assert.equal(track(start).blend, 0);
     // Smaller while tucked behind a near print, larger while skimming over a far one.
     assert.equal(track(behind).blend, 1);
     assert.ok(track(behind).scale < .85 && track(over).scale > 1.1);
     // A crossing banks into its direction of travel.
     const crossing = track((behind+over)/2);
-    assert.ok(Math.abs(crossing.bank) > 4);
+    assert.ok(crossing.bank < 0);
     let last = track(start);
     for (let q = start + .01; q <= end; q += .01) {
       const next = track(q);
@@ -98,6 +99,48 @@ test('the straight launch gives way to banked flybys over and behind the prints'
       assert.ok(next.heave-last.heave < .01, 'the ship continues forward through each turn');
       last = next;
     }
+  }
+});
+
+test('the shuttle coasts into a pause and levels its wings across frame rates', () => {
+  for (const phone of [false,true]) {
+    const ratio = phone ? 100/159 : 100/39;
+    for (const fps of [30,60,120]) {
+      const glide = createStoryGlide();
+      let time = 0, moving;
+      const fly = (chapter,active=true) => glide(chapter,phone,ratio,time+=1000/fps,active);
+      for (let i=0;i<=fps;i++) moving = fly(4.04+.52*i/fps);
+      const coast = fly(4.56);
+      assert.ok(coast.moving && coast.x < moving.x && moving.bank < -.05);
+      let rest;
+      for (let i=0;i<fps;i++) rest = fly(4.56);
+      assert.ok(!rest.moving && Math.abs(rest.bank)<5 && Math.abs(rest.roll)<.01);
+      assert.ok(Math.abs(rest.x-storyPass(4.56,phone,ratio).x)<.01);
+      assert.ok(!fly(7.9).moving, 'a chapter jump clears momentum');
+      assert.equal(fly(8,false).roll,0);
+    }
+  }
+});
+
+test('one projectile arc reaches the final approach without reversing direction', () => {
+  for (const phone of [false,true]) {
+    const track = q => storyPass(q,phone,phone ? 100/159 : 100/39);
+    const start = phone ? 3.3 : 1.3;
+    const end = phone ? 10.18 : 9.9;
+    let prev = track(start), distance = 0;
+    for (let q=start+.01;q<=end;q+=.01) {
+      const sample = track(q);
+      distance += Math.abs(sample.x-prev.x);
+      assert.ok(sample.x<=prev.x);
+      assert.ok(sample.bank<=0 && sample.bank>=-10);
+      assert.ok(Math.abs(sample.x-prev.x)<.07);
+      prev = sample;
+    }
+    assert.ok(Math.abs(distance-(phone ? 2 : 16))<.001);
+    const park = portalPass(prev.x,.2,0,phone,phone ? .46 : 1.6,.12,1,0);
+    assert.equal(park.x,phone ? 55 : prev.x);
+    assert.ok(park.x <= prev.x && park.x > 50);
+    assert.equal(Math.abs(prev.bank),0);
   }
 });
 
@@ -111,7 +154,7 @@ test('the final turn flows into the warp and converges on the portal centre', ()
       const next = route(1,i/100);
       assert.ok(Math.abs(next.x-50) < Math.abs(last.x-50));
       assert.ok(next.y < last.y);
-      assert.equal(Math.sign(next.bank), phone ? 1 : -1);
+      assert.ok(next.bank < 0);
       last = next;
     }
     assert.ok(Math.abs(last.x-50) < .001 && Math.abs(last.y-.11) < .001);
@@ -268,5 +311,54 @@ test('the return banks toward Earth from either side and stays inside the screen
       }
       assert.equal(last.x,phone ? 92 : 76);
     }
+  }
+});
+
+test('the print rolls down from a fixed edge without stretching or folding back', () => {
+  let lastContact = 0;
+  for (let i=0; i<=100; i++) {
+    const { strips, contact } = paperCurve(i/100);
+    assert.ok(contact >= lastContact);
+    lastContact = contact;
+    assert.equal(strips[0].x,0);
+    assert.equal(strips[0].z,0);
+    for (let j=1; j<strips.length; j++) {
+      const prev = strips[j-1], next = strips[j];
+      assert.ok(next.x > prev.x && next.z >= prev.z);
+      assert.ok(Math.abs(Math.hypot(next.x-prev.x,next.z-prev.z)-1/strips.length) < 1e-12);
+      if (i === 100) assert.deepEqual(next,{x:j/strips.length,z:0,angle:0});
+    }
+  }
+  const edge = t => paperCurve(t).strips.at(-1).z;
+  assert.ok(edge(.5) > .15 && edge(.5) > edge(.72) && edge(.72) > 0);
+});
+
+test('even on short screens the approach stays below the stationary centre', () => {
+  for (const [phone,aspect,centre] of [[true,.46,.12],[false,1.6,.096],[false,2.2,.26]]) {
+    const pass = dive => portalPass(50,.195,0,phone,aspect,centre,1,dive);
+    assert.ok(pass(0).y-centre >= .18);
+    for (let i=0; i<100; i++) {
+      const { x,y,bank } = pass(i/100);
+      const angle = bank*Math.PI/180;
+      assert.ok((.5-x/100)*aspect*Math.sin(angle)+(y-centre)*Math.cos(angle)>0);
+    }
+    assert.equal(pass(1).x,50);
+    assert.ok(Math.abs(pass(1).y-centre)<1e-10);
+  }
+});
+
+test('booster burnout, main cutoff and tank release continue in order on a scroll pause', () => {
+  for (const progress of [.12,.27]) {
+    const advance = createFlightPath();
+    const frame = t => advance(2,progress,0,t,false);
+    assert.equal(frame(0).enginePower,1);
+    const first = frame(500);
+    assert.ok(first.release>0 && first.separation===0 && first.enginePower===1);
+    assert.ok(frame(800).enginePower>0 && frame(810).enginePower<1);
+    assert.equal(frame(900).enginePower,0);
+    assert.equal(frame(910).separation,0);
+    assert.ok(frame(950).separation>0);
+    assert.equal(frame(3000).separation,1);
+    assert.equal(frame(3100).enginePower,0);
   }
 });
