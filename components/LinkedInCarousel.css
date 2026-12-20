@@ -69,10 +69,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 16px;
+  min-height: 48px;
+  padding: 2px 16px;
   border-top: 1px solid #e5e9ec;
   background: #fff;
   color: #526371;
+  font-family: var(--sans);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -89,8 +91,11 @@
   cursor: pointer;
 }
 .li-post-actions a { color: #0a66c2; text-decoration: none; }
-.li-post-actions :is(a, button):hover { text-decoration: underline; }
-.li-post-actions :is(a, button):focus-visible { outline: 2px solid #0a66c2; outline-offset: 2px; }
+.li-post-actions button:disabled { opacity: .45; cursor: default; }
+.li-post-actions :is(a, button):focus-visible { outline: 2px solid #0a66c2; outline-offset: 3px; border-radius: 3px; }
+@media (hover: hover) {
+  .li-post-actions a:hover, .li-post-actions button:enabled:hover { color: #0a66c2; text-decoration: underline; }
+}
 @media (prefers-reduced-motion: reduce) {
   .li-frame { transition: none; }
 }

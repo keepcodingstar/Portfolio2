@@ -1,140 +1,33 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import Image from 'next/image';
+import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
-import { Draggable } from 'gsap/Draggable';
-import { InertiaPlugin } from 'gsap/InertiaPlugin';
+import TopBlackHole from '@/components/TopBlackHole';
+import { scrollToPosition } from '@/components/SmoothScroll';
+import InfiniteArchive, { Viewer, type OpenExhibit } from './InfiniteArchive';
+import type { Exhibit } from './archive';
+import dynamic from 'next/dynamic';
+
+// The world inside the black hole is switched off for now. Set this to true to
+// bring it back; its code and assets are untouched and only load when enabled.
+export const CORRIDOR_ENABLED = false;
+
+// Without the corridor, touching the black hole warps the page into it and
+// reloads, landing the visitor back on the hero.
+function warpHome() {
+  const hole = document.querySelector('.bh-stage')?.getBoundingClientRect();
+  import('@/components/blackHoleWarp').then(({ runWarp }) =>
+    runWarp(hole ? hole.left+hole.width/2 : innerWidth/2, hole ? hole.top+hole.height/2 : 0, '/'));
+}
+const Corridor = dynamic(() => import('./Corridor'), { ssr: false });
+import Sketchbook, { BookCover } from './Sketchbook';
+import bookStyles from './Sketchbook.module.css';
+import { flyPrint } from './paperFlight';
+import type { ModelName } from './storyObjects';
+import type { FlightPose } from './shuttle';
+import { createFlightPath, createStoryGlide, orbitalTrack, portalPass, returnPass, type TrackPose } from './flightPath';
 import LinkedInCarousel, { type LinkedInPost } from '@/components/LinkedInCarousel';
 
-gsap.registerPlugin(Draggable, InertiaPlugin);
-
-/**
- * The apex of the journey — reached by scrolling UP from the sky. This is the
- * personal intro that lives BEYOND the default product-design work: who Sameer is
- * off the clock — innovation-driven, writing code, building things, turning up to
- * competitions and sessions.
- *
- * This zone is a SCRAPBOOK. It abandons the centred .zone scaffold and lays the
- * field out like a hand-made collage page on warm grey paper: a dense, deliberately
- * OVERLAPPING cluster of photo prints on the right (each a tilted white-matte print
- * pinned with tape, threaded by hand-drawn marker), and a clean manifesto
- * column on the left with generous negative space. The charm is the human layer —
- * sky-blue handwritten captions and scribble doodles.
- *
- * The copy stays anchored; prints float gently and coast when dragged and released.
- * Reduced motion / small screens collapse the scatter into a plain readable column.
- *
- * Everything here is REAL: the Virgio hackathon (won), a design session, FONTOBER
- * 2025 (Top 21), and the Myntra design conference. Captions are factual.
- */
-
-type Print = {
-  src: string;
-  alt: string;
-  /** intrinsic pixel width of the source image (for next/image aspect + srcset) */
-  iw: number;
-  /** intrinsic pixel height of the source image */
-  ih: number;
-  /** handwritten note pinned to the print */
-  note: string;
-  /** mono kicker under the note */
-  kind: string;
-  /** width of the print */
-  w: string;
-  /** base tilt in degrees */
-  rot: number;
-  /** position within the page, in % */
-  top: string;
-  left: string;
-  /** stack order inside the cluster */
-  z: number;
-  /** corner that gets a strip of tape: tl | tr | bl | br | none */
-  tape?: 'tl' | 'tr' | 'bl' | 'br';
-  /** where the note sits relative to the print */
-  notePos?: 'below' | 'right' | 'left' | 'above';
-};
-
-const PRINTS: Print[] = [
-  {
-    src: '/sessions/fontober.png',
-    alt: 'Sameer at FONTOBER 2025, the Designare font festival',
-    iw: 2000,
-    ih: 1125,
-    note: 'top 21 — fontober ’25',
-    kind: 'Designare',
-    w: 'clamp(12rem, 16vw, 15rem)',
-    rot: -2.5,
-    top: '6%',
-    left: '71%',
-    z: 3,
-    tape: 'br',
-    notePos: 'below',
-  },
-  {
-    src: '/sessions/virgio-hackathon.png',
-    alt: 'Sameer heads-down building a project at the Virgio hackathon',
-    iw: 1280,
-    ih: 1919,
-    note: 'built it. won it.',
-    kind: 'Virgio Hackathon',
-    w: 'clamp(12rem, 17vw, 15.5rem)',
-    rot: 3.5,
-    top: '52%',
-    left: '41%',
-    z: 2,
-    tape: 'tl',
-    notePos: 'right',
-  },
-  {
-    src: '/sessions/design-session.png',
-    alt: 'Sameer talking through an idea over his laptop at a design session',
-    iw: 2000,
-    ih: 1333,
-    note: 'always in the room',
-    kind: 'Design session',
-    w: 'clamp(10rem, 13vw, 12.5rem)',
-    rot: 5,
-    top: '58%',
-    left: '72%',
-    z: 5,
-    tape: 'tr',
-    notePos: 'below',
-  },
-  {
-    src: '/sessions/myx-2025.png',
-    alt: 'Sameer at MYX, the Myntra design conference',
-    iw: 800,
-    ih: 533,
-    note: 'myntra design conf',
-    kind: 'MYX 2025',
-    w: 'clamp(11rem, 15vw, 14.5rem)',
-    rot: -3,
-    top: '88%',
-    left: '58%',
-    z: 1,
-    tape: 'tl',
-    notePos: 'below',
-  },
-];
-
-/* small marker doodles, hand-placed across the page (top/left %, base tilt) */
-type Doodle = { kind: 'star' | 'flower' | 'arrow' | 'squiggle'; top: string; left: string; rot: number; size: string };
-const DOODLES: Doodle[] = [
-  { kind: 'star', top: '3%', left: '63%', rot: -8, size: '2.2rem' },
-  { kind: 'flower', top: '36%', left: '59%', rot: 6, size: '2.7rem' },
-  { kind: 'arrow', top: '44%', left: '84%', rot: 26, size: '2.8rem' },
-  { kind: 'squiggle', top: '64%', left: '96%', rot: -3, size: '3.4rem' },
-  { kind: 'star', top: '72%', left: '83%', rot: 12, size: '1.6rem' },
-];
-
-/* Flip to `false` to hide the LinkedIn carousel. */
-const SHOW_LINKEDIN = true;
-
-/* LinkedIn posts shown in the carousel. `height` is the embed's native height
-   (from the iframe snippet LinkedIn gives you) so each card fits its post
-   exactly — no inner scrollbar. Each entry also has a local preview so the
-   content remains readable when LinkedIn is slow or blocks an embed. */
 const LINKEDIN_POSTS: LinkedInPost[] = [
   {
     src: 'https://www.linkedin.com/embed/feed/update/urn:li:share:7443376111138471937?collapsed=1', height: 670,
@@ -168,306 +61,672 @@ const LINKEDIN_POSTS: LinkedInPost[] = [
   },
 ];
 
-function DoodleSvg({ kind }: { kind: Doodle['kind'] }) {
-  switch (kind) {
-    case 'star':
-      return (
-        <svg viewBox="0 0 48 48" aria-hidden>
-          <path d="M24 3c2 9 6 13 19 16-13 3-17 7-19 16-2-9-6-13-19-16 13-3 17-7 19-16Z" />
-        </svg>
-      );
-    case 'flower':
-      return (
-        <svg viewBox="0 0 48 48" aria-hidden>
-          <path d="M24 1c2.5 14 7.5 19 22 22-14.5 3-19.5 8-22 23-2.5-15-7.5-20-22-23 14.5-3 19.5-8 22-22Z" />
-        </svg>
-      );
-    case 'arrow':
-      return (
-        <svg viewBox="0 0 48 48" aria-hidden>
-          <path d="M5 30c12-6 24-12 36-22M41 8l-1 12M41 8 29 9" />
-        </svg>
-      );
-    case 'squiggle':
-      return (
-        <svg viewBox="0 0 80 24" aria-hidden>
-          <path d="M3 13c8-7 16 6 24 0s16 6 24 0 16 5 24 0" />
-        </svg>
-      );
-  }
+// One strip of paper, read bottom to top. Each chapter is a small cluster:
+// a note anchored at [x %, altitude in steps, width] and its prints offset
+// from that note in print units, so a group stays together at every size.
+// Prints marked `front` sit nearer the camera than the shuttle; the rest lie
+// further away, so the shuttle can pass over them.
+type Anchor = readonly [x: number, altitude: number, width: number];
+type Offset = readonly [dx: number, dy: number, width: number];
+type Print = {
+  file: string;
+  alt: string;
+  desktop: Offset;
+  phone: Offset;
+  tilt: number;
+  caption: string;
+  stack?: 'college' | 'designathon';
+  front?: boolean;
+  href?: string;
+  story?: string;
+};
+type Toy = { kind: 'controller' | 'football' | 'shuttlecock'; label: string; desktop: Offset; phone: Offset; tilt: number; front?: boolean };
+type Memory = {
+  chapter: string;
+  text: string;
+  desktop: Anchor;
+  phone: Anchor;
+  prints: Print[];
+  detail?: string;
+  extras?: Exhibit[];
+  logo?: string;
+  book?: { desktop: Offset; phone: Offset };
+  podcast?: { desktop: Offset; phone: Offset };
+  toys?: Toy[];
+  link?: { label: string; href: string };
+};
+
+const memories: Memory[] = [
+  {
+    chapter: 'VIT Vellore', logo: 'vit.webp',
+    detail: 'I was studying Information Technology at VIT Vellore when a designathon got me curious about design.',
+    text: 'I was studying IT at VIT Vellore when a designathon pulled me towards design.',
+    desktop: [37, 0, 22], phone: [50, 0, 74],
+    prints: [
+      { caption: 'That’s me', file: 'portrait.jpg', alt: 'Sameer Kapil', desktop: [0, 18, 15], phone: [0, 43, 32], tilt: 3 },
+      { caption: 'Hall', file: 'vit-auditorium.webp', alt: 'Selfie with a friend in the VIT auditorium', stack: 'college', desktop: [-22, -10, 11.4], phone: [-27, 79, 25], tilt: -5 },
+      { caption: 'Class', file: 'vit-class.webp', alt: 'Selfie with a friend in a VIT classroom', stack: 'college', desktop: [-20, 4, 11.4], phone: [-23, 110, 25], tilt: 5 },
+      { caption: 'Lab day', file: 'vit-lab.webp', alt: 'Selfie with a friend in a VIT lab, both with sunglasses filters', stack: 'college', desktop: [-22, 18, 11.4], phone: [-27, 141, 25], tilt: -5 },
+      { caption: 'Squad', file: 'vit-squad.webp', alt: 'Selfie with two friends in a VIT classroom', stack: 'college', desktop: [-20, 31, 13], phone: [-23, 170, 30], tilt: 4 },
+      { caption: 'Palette', file: 'designathon-palette.gif', alt: 'Palette, my project from the designathon', stack: 'designathon', desktop: [21, -7, 13], phone: [14, 85, 31], tilt: 5 },
+      { caption: 'Working hard at the designathon', file: 'designathon-work.webp', alt: 'Me at my laptop during the designathon', stack: 'designathon', desktop: [23, 8, 16], phone: [17, 119, 34], tilt: -4 },
+      { caption: 'Saptarshi’s design talk', file: 'design-talk.webp', alt: 'Saptarshi giving a talk on design at VIT; I am in the orange shirt', stack: 'designathon', desktop: [21.5, 23, 17], phone: [13, 153, 36], tilt: 4 },
+    ],
+  },
+  {
+    chapter: 'Vinnovate IT', logo: 'vinnovate.svg',
+    text: 'I joined Vinnovate IT, a student club, and made poster after poster until I became its UI/UX Head.',
+    desktop: [51, 1.32, 25], phone: [50, 1.33, 74],
+    toys: [{ kind: 'controller', label: 'Video games', desktop: [-7, 17, 9], phone: [24, 96, 30], tilt: 9 }],
+    prints: [
+      { caption: 'User research', file: 'daily-news.jpg', alt: 'Me conducting very serious user research', desktop: [-27, 4, 17], phone: [-14, 60, 44], tilt: -6,
+        story: 'Sample size of one. I interviewed myself and, surprisingly, we agreed on everything.' },
+    ],
+    extras: [
+      { src: '/journey/vinnovate.svg', title: 'UI/UX Head at Vinnovate IT', story: 'I made posters and graphics for the core committee. As a board member, I taught UX and mentored new designers.' },
+    ],
+  },
+  {
+    chapter: 'My sketchbook',
+    text: 'I learned to sketch while preparing for CEED. In 2024, I took the exam and finished my BTech. I didn’t get into MDes.',
+    desktop: [30, 2.27, 27], phone: [50, 2.31, 74],
+    book: { desktop: [24, 2, 20], phone: [-6, 63, 53] },
+    prints: [],
+  },
+  {
+    chapter: 'NextLeap',
+    text: 'I joined NextLeap’s Product Design Fellowship and graduated as a Top Fellow. Later, they invited me on their podcast to share how I landed my first design job.',
+    desktop: [69, 3.25, 29], phone: [50, 3.29, 78],
+    link: { href: 'https://www.youtube.com/watch?v=RpjpdOSCeds', label: 'Watch the podcast ↗' },
+    podcast: { desktop: [-28, 2, 23], phone: [10, 94, 53] },
+    prints: [
+      { caption: 'Top Fellow', file: 'fellow.webp', alt: 'NextLeap Top Fellow', desktop: [-47, -4, 16], phone: [-20, 54, 34], tilt: -5 },
+    ],
+  },
+  {
+    chapter: 'VIRGIO', logo: 'virgio.svg',
+    text: 'I started at VIRGIO as a design intern. My first project went viral.',
+    desktop: [35, 4.21, 24], phone: [50, 4.27, 74],
+    prints: [
+      { caption: 'First days at VIRGIO', file: 'virgio-desk.jpg', front: true, alt: 'At my desk when I joined VIRGIO', desktop: [34, 1, 18], phone: [1, 61, 50], tilt: -5,
+        story: 'For my first project, I designed a little receipt that showed shoppers what went into the price of a garment.' },
+    ],
+    extras: [{ src: '/journey/lift.jpg', title: 'In the lift' }],
+  },
+  {
+    chapter: 'Fair Pricing',
+    text: 'I designed a receipt that showed where every rupee went. A shopper’s post about it crossed 500,000 views. Then it won Silver at DIGIES.',
+    detail: 'I designed a receipt that showed where every rupee went. Fair Pricing won Silver at DIGIES for Best E-commerce Design.',
+    desktop: [72, 5.21, 25], phone: [50, 5.25, 74],
+    prints: [
+      { caption: '551.9K views', file: '/work/fair-pricing/viral-tweet.jpg', alt: 'The shopper’s post', desktop: [-51, 4, 19], phone: [16, 51, 42], tilt: -4, front: true,
+        story: '“Love this. Makes me trust the brand more.” A shopper posted our price breakdown alongside the garment. Their post reached 551,900 views.' },
+      { caption: 'We won Silver!', file: '/work/fair-pricing/award-digies.jpg', alt: 'The Silver DIGIES trophy', href: LINKEDIN_POSTS[0].url, desktop: [-33, -3, 16], phone: [-15, 95, 40], tilt: 5 },
+    ],
+  },
+  {
+    chapter: 'Hackathon',
+    detail: 'I was nervous about entering. Mum encouraged me to give it a shot. My team built an AI stylist and we won.',
+    text: 'I was nervous about VIRGIO’s hackathon. Mum told me to give it a shot. My team built an AI stylist and won.',
+    desktop: [23, 6.23, 25], phone: [50, 6.27, 74],
+    toys: [{ kind: 'football', label: 'Football', desktop: [12, -13, 9], phone: [26, 100, 22], tilt: 0 }],
+    prints: [
+      { caption: 'Hackathon day!', file: 'hackathon.webp', front: true, alt: 'Our winning project at the VIRGIO hackathon', href: 'https://www.linkedin.com/feed/update/urn:li:activity:7353036059775029248/', desktop: [40, 4, 16], phone: [-17, 57, 40], tilt: -5 },
+      { caption: 'Hackathon crew', file: 'discussion.webp', alt: 'Talking with the team at the VIRGIO hackathon', desktop: [54, -2, 15], phone: [15, 99, 37], tilt: 5 },
+    ],
+  },
+  {
+    chapter: 'Building at VIRGIO',
+    text: 'Today I’m a product designer at VIRGIO, where I received the High Ownership Award.',
+    desktop: [67, 7.25, 27], phone: [50, 7.27, 74],
+    prints: [
+      { caption: 'High Ownership', file: '/assets/linkedin/7389905231989485568.webp', alt: 'My High Ownership Award at VIRGIO', desktop: [-40, 1, 25], phone: [-5, 61, 60], tilt: -4,
+        story: 'I received VIRGIO’s High Ownership Award.', href: LINKEDIN_POSTS[3].url },
+    ],
+  },
+  {
+    chapter: 'Community',
+    extras: [{ src: '/journey/session.webp', title: 'Sharing ideas at a design session' }],
+    text: 'In Bengaluru, I found my people at design meetups like Designare. In October 2025, my lettering made Fontober’s top 21.',
+    desktop: [73, 8.25, 24], phone: [50, 8.29, 74],
+    toys: [{ kind: 'shuttlecock', label: 'Badminton', desktop: [-12, 13, 8], phone: [-32, 13, 13], tilt: -22, front: true }],
+    prints: [
+      { caption: 'Top 21!', file: 'fontober.webp', alt: 'My lettering made the top 21 at Fontober', desktop: [-55, 7, 18], phone: [16, 44, 38], tilt: -5 },
+      { caption: 'Designare', file: 'designare.jpg', alt: 'With a fellow designer at Designare in Bengaluru', desktop: [-35, 1, 19], phone: [-23, 55, 38], tilt: 4 },
+      { caption: 'At Myntra', file: 'myntra.webp', alt: 'Myntra design conference', desktop: [-55, -8, 17], phone: [4, 86, 38], tilt: 4, front: true },
+    ],
+  },
+];
+
+function anchor({ desktop, phone }: Pick<Memory, 'desktop' | 'phone'>) {
+  return {
+    '--x': desktop[0]+'%', '--altitude': desktop[1], '--w': desktop[2],
+    '--mx': phone[0]+'%', '--mobile-altitude': phone[1], '--mw': phone[2],
+  } as React.CSSProperties;
 }
 
+function offset(memory: Memory, { desktop, phone }: { desktop: Offset; phone: Offset }, tilt: number) {
+  return {
+    ...anchor(memory),
+    '--dx': desktop[0], '--dy': desktop[1], '--w': desktop[2],
+    '--mdx': phone[0], '--mdy': phone[1], '--mw': phone[2],
+    '--angle': tilt+'deg',
+  } as React.CSSProperties;
+}
+
+const source = (file: string) => file.startsWith('/') ? file : '/journey/'+file;
+
+
+function CanvasModel({name}:{name:ModelName}){
+  return <canvas aria-hidden width={name==='book'?352:224} height={name==='book'?352:224}/>;
+}
+
+function PodcastPrint({href}:{href:string}) {
+  const clip=useRef<HTMLVideoElement>(null);
+  useEffect(()=>{
+    const video=clip.current!;
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+    let visible=false;
+    const sync=()=>{
+      if(!visible || document.hidden || reduce.matches) video.pause();
+      else video.play().catch(()=>{ /* The poster remains a working episode link. */ });
+    };
+    const observer=new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting;
+      sync();
+    });
+    observer.observe(video);
+    document.addEventListener('visibilitychange',sync);
+    reduce.addEventListener('change',sync);
+    return ()=>{
+      video.pause();
+      observer.disconnect();
+      document.removeEventListener('visibilitychange',sync);
+      reduce.removeEventListener('change',sync);
+    };
+  },[]);
+  return (
+    <figure className="paper">
+      <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Watch the full NextLeap podcast on YouTube">
+        <video ref={clip} muted loop playsInline preload="none" aria-hidden
+          width={840} height={478} poster="/journey/nextleap-still.jpg" src="/journey/nextleap-clip.mp4" />
+      </a>
+      <figcaption>Back at NextLeap ↗</figcaption>
+    </figure>
+  );
+}
+
+function Scrapbook({ openBook, open }: { openBook: () => void; open: OpenExhibit }) {
+  const layer = (front: boolean) => memories.map(memory => (
+    <div key={memory.chapter} className="story-chapter" data-chapter={memories.indexOf(memory)}>
+      {front && <p className="story-note" style={anchor({
+        ...memory,
+        // Give the shuttle an uninterrupted corridor between prints and copy.
+        desktop: memory.desktop[0] > 60 ? [memory.chapter==='NextLeap'?74:72, memory.desktop[1], 24] : memory.desktop,
+        phone: [47, memory.phone[1], 69],
+      })}>
+        <span className="chapter">{String(memories.indexOf(memory)+1).padStart(2,'0')} &nbsp; / &nbsp; {memory.logo
+          ? <span role="img" aria-label={memory.chapter} className="chapter-logo" data-logo={memory.logo}
+              style={{backgroundImage: 'url(/journey/'+memory.logo+')'}} />
+          : memory.chapter}</span>
+        {memory.text}
+        {memory.book && <button className={bookStyles.link} onClick={openBook}>Open sketchbook ↗</button>}
+        {memory.link && <a href={memory.link.href} target="_blank" rel="noopener noreferrer">{memory.link.label}</a>}
+      </p>}
+      {memory.prints.filter(print => !!print.front === front).map(print => (
+        <div className="story-sticker" data-file={print.file} key={print.file} style={offset(memory, print, print.tilt)}>
+          <figure className="paper">
+            <button className="photo-hit" aria-label={'View '+print.caption}
+              onClick={() => {
+                // Stacks are painted back to front. Browse from the cover inward.
+                const photos = print.stack
+                  ? memory.prints.filter(photo => photo.stack === print.stack).reverse()
+                  : memory.prints;
+                open(photos.map(image => ({
+                  src: source(image.file), title: image.caption, story: image.story, href: image.href,
+                })), photos.indexOf(print));
+              }}/>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img draggable={false} src={source(print.file)} alt={print.alt} loading="lazy" decoding="async" />
+            <figcaption>{print.caption}</figcaption>
+          </figure>
+        </div>
+      ))}
+      {front && memory.podcast && memory.link &&
+        <div className="story-sticker podcast-print" data-pasted="instant" style={offset(memory,memory.podcast,4)}>
+          <PodcastPrint href={memory.link.href}/>
+        </div>}
+      {!front && memory.book && <>
+        <div className="story-sticker story-toy" style={offset(memory,memory.book,-7)}>
+          <button data-float="book" data-model="book" aria-label="Open sketchbook cover" onClick={openBook}>
+            <CanvasModel name="book"/><BookCover/>
+          </button>
+        </div>
+        <div className="story-sticker story-toy" style={offset(memory,{desktop:[35,1,10],phone:[26,62,32]},-17)}>
+          <button data-float="pencil" data-model="pencil" aria-label="Spin the pencil">
+            <CanvasModel name="pencil"/><span aria-hidden>✎</span>
+          </button>
+        </div>
+      </>}
+      {memory.toys?.filter(toy => !!toy.front === front).map(toy => (
+        <div className="story-sticker story-toy" key={toy.kind} style={offset(memory,toy,toy.tilt)}>
+          <button data-float={toy.kind} data-model={toy.kind} aria-label={toy.label} title={toy.label}>
+            <CanvasModel name={toy.kind}/>
+            <img src={'/journey/'+toy.kind+'.svg'} alt="" loading="lazy" decoding="async" />
+          </button>
+        </div>
+      ))}
+    </div>
+  ));
+  return <>
+    <div className="scrapbook scrapbook--far">{layer(false)}</div>
+    {/* The shuttle's own sticky layer sits between the two sheets. */}
+    <div className="story-flight" aria-hidden><div className="rocket"><i/><i/><i/></div></div>
+    <div className="scrapbook scrapbook--near">
+      {/* A quiet way in, below the first chapter. */}
+      <header className="story-title" style={anchor({desktop:[40,-.68,33],phone:[50,-.42,74]})}>
+        <h2>My story so far</h2>
+        <p>A few moments that got me into design.</p>
+      </header>
+      {layer(true)}
+    </div>
+  </>;
+}
+
+
+const clamp = (n: number) => Math.max(0, Math.min(1,n));
+const smooth = (v: number) => { const x=clamp(v); return x*x*(3-2*x); };
+
+// Survive client-side trips to case studies. Reloading the document creates
+// a fresh module and launch stack, with no storage shared between tabs.
+const advance = createFlightPath();
+
 export default function SpaceZone() {
-  const root = useRef<HTMLElement>(null);
-
+  const [viewer,setViewer] = useState<{items: Exhibit[];start:number}>();
+  const open: OpenExhibit = (items,start) => setViewer({items,start});
+  const [corridor,setCorridor] = useState(false);
+  const [bookOpen,setBookOpen] = useState(false);
+  const [nearHole,setNearHole] = useState(false);
+  const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const mm = gsap.matchMedia();
-    mm.add(
-      {
-        reduce: '(prefers-reduced-motion: reduce)',
-        ok: '(prefers-reduced-motion: no-preference)',
-        fine: '(pointer: fine)',
-        wide: '(min-width: 1025px)',
-      },
-      (ctx) => {
-        const frags = gsap.utils.toArray<HTMLElement>('.frag:not(.scrap-copy)');
-        const cond = ctx.conditions!;
-
-        // lock each fragment's base tilt through GSAP so drift can add to it
-        frags.forEach((el) => {
-          gsap.set(el, { rotation: Number(el.dataset.rot ?? 0) });
-        });
-
-        // the satellite: a slow flyby. It crosses the field left→right, slips
-        // fully out of view, then drifts back the other way (yoyo). A shallow
-        // vertical arc + fixed tilt keep it from reading as a flat conveyor.
-        // The section clips at overflow:hidden, so the wide travel never adds a
-        // scrollbar. Parked at a nice angle when motion is off.
-        const arm = root.current?.querySelector('.sat-arm');
-        const sat = root.current?.querySelector('.sat');
-        if (arm && sat) {
-          if (cond.reduce || !cond.wide) {
-            gsap.set(arm, { x: 0, y: 0 });
-            gsap.set(sat, { rotation: -14 });
-          } else {
-            const reach = window.innerWidth * 0.85;  // far enough to exit both edges
-            gsap.set(sat, { rotation: -14 });
-            gsap.fromTo(
-              arm,
-              { x: -reach, y: 28 },
-              { x: reach, y: -28, duration: 36, ease: 'sine.inOut', repeat: -1, yoyo: true },
-            );
-            gsap.to(sat, { yPercent: 5, duration: 8, ease: 'sine.inOut', repeat: -1, yoyo: true });
-          }
+    const strip = rail.current!;
+    const stage = strip.querySelector<HTMLElement>('.story-stage')!;
+    const prints = Array.from(strip.querySelectorAll<HTMLElement>('.story-sticker[data-file]'), node => ({
+      node, image: node.querySelector('img')!, altitude: 0, width: 0, side: 1,
+      finish: undefined as (() => void) | undefined,
+    }));
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const notes = Array.from(strip.querySelectorAll<HTMLElement>('.story-note'));
+    // Each chapter lives in two wrappers, one per paper layer.
+    const chapters = memories.map((_,i) => Array.from(strip.querySelectorAll<HTMLElement>(
+      `.story-chapter[data-chapter="${i}"]`)));
+    const timeline = stage.querySelector<HTMLElement>('.story-timeline')!;
+    const apex = strip.querySelector<HTMLElement>('#zone-blackhole')!;
+    const portal = apex.querySelector<HTMLButtonElement>('.bh-caution')!;
+    const stops = timeline.querySelectorAll('button');
+    let altitudes: number[] = [];
+    let chapterTops: number[] = [];
+    let last = -1;
+    const clouds = document.querySelector<HTMLElement>('.sky-cloud-bank');
+    const field = document.querySelector<HTMLElement>('.cloudfield');
+    const ship = strip.querySelector<HTMLElement>('.rocket')!;
+    const flightLayer = ship.parentElement!;
+    const controller = new AbortController();
+    let fly: ((pose: FlightPose) => void) | undefined;
+    const near = new IntersectionObserver(([entry])=>{
+      if (!entry.isIntersecting) return;
+      near.disconnect();
+      import('./floatMotion').then(({mountFloatMotion})=>{
+        if (!controller.signal.aborted) mountFloatMotion(strip,controller.signal);
+      });
+      import('./shuttle').then(({mountShuttle})=>mountShuttle(ship,controller.signal))
+        .then(render=>{ if (!controller.signal.aborted) { fly=render; update(); } })
+        .catch(()=>{ /* Use the illustrated shuttle if WebGL is unavailable. */ });
+    },{rootMargin:'500px'});
+    near.observe(strip);
+    let frame = 0;
+    let width = 0;
+    let height = 0;
+    let length = 0;
+    const hole = apex.querySelector<HTMLElement>('.bh-stage')!;
+    let holeY = 0, shipWidth = 1;
+    let origin = 0;
+    let step = 1;
+    let portrait = false;
+    function measure() {
+      width = stage.clientWidth;
+      height = stage.clientHeight;
+      length = strip.offsetHeight;
+      portrait = matchMedia('(max-width:699px) and (orientation:portrait)').matches;
+      shipWidth = ship.offsetWidth;
+      holeY = hole.offsetHeight * (width <= 1024 ? .20 : .08) / height;
+      // Read the layout's bottom anchors once per resize, independent of
+      // text wrapping, the print's tilt and its entrance animation.
+      origin = parseFloat(getComputedStyle(notes[0]).bottom);
+      const layout = portrait ? 'phone' : 'desktop';
+      const lastNote = notes.length - 1;
+      step = (parseFloat(getComputedStyle(notes[lastNote]).bottom) - origin) / memories[lastNote][layout][1];
+      altitudes = notes.map(note => length - note.offsetTop - note.offsetHeight/2);
+      chapterTops = [...altitudes];
+      for (const print of prints) {
+        print.altitude = length - print.node.offsetTop;
+        const index = Number(print.node.parentElement?.dataset.chapter);
+        if (portrait || index === 0) {
+          chapterTops[index] = Math.max(chapterTops[index], print.altitude);
         }
+        print.width = print.node.offsetWidth;
+        print.side = print.node.offsetLeft < width/2 ? -1 : 1;
+      }
+      update();
+    }
 
-        if (cond.reduce || !cond.wide) {
-          gsap.set('.frag', { autoAlpha: 1, scale: 1 });
-          gsap.set('.thread', { autoAlpha: cond.wide ? 1 : 0 });
-          return;
-        }
+    const glide = createStoryGlide();
+    let inRange = false;
+    let turnOrigin: (TrackPose & { altitude: number }) | undefined;
+    let fallVisibility = 1;
+    let pendingEntry=false;
+    let lastApproach = 1;
+    // Shy shuttle: when the cursor touches it, it eases a short way in the
+    // opposite direction and stays there. No chase, no return trip.
+    let cursor: { x: number; y: number } | undefined;
+    const nudge = { x: 0, y: 0, toX: 0, toY: 0, t: performance.now() };
+    const fine = matchMedia('(pointer: fine)');
+    window.addEventListener('pointermove', event => {
+      if (!fine.matches || event.pointerType === 'touch') return;
+      cursor = { x: event.clientX, y: event.clientY };
+      update();
+    }, { passive: true, signal: controller.signal });
+    document.documentElement.addEventListener('pointerleave', () => { cursor = undefined; },
+      { signal: controller.signal });
+    function requestEntry(event:MouseEvent) {
+      if (!CORRIDOR_ENABLED) return; // the tape plays the warp and reloads instead
+      if (reduce.matches || (ship.dataset.flight === 'CONSUMED' && ship.dataset.diving !== 'true')) return;
+      event.stopPropagation();
+      if (pendingEntry) return;
+      pendingEntry = true;
+      update();
+    }
+    portal.addEventListener('click',requestEntry);
 
-        // entrance: prints settle in like they're being pasted down; rotation is
-        // preserved (we never tween it here), so each keeps its locked tilt
-        gsap.set('.thread', { autoAlpha: 0 });
-        gsap
-          .timeline({ defaults: { ease: 'power3.out' }, delay: 0.15 })
-          .from(frags, {
-            autoAlpha: 0,
-            scale: 0.9,
-            duration: 0.9,
-            stagger: { each: 0.05, from: 'random' },
-          })
-          .to('.thread', { autoAlpha: 1, duration: 1.2 }, 0.4);
-
-        const draggables: Draggable[] = [];
-        const scrap = root.current!.querySelector<HTMLElement>('.scrap')!;
-        const copy = root.current!.querySelector<HTMLElement>('.scrap-copy')!;
-
-        // Keep the whole print (including its caption) in the collage's half of
-        // the page. Allow the existing lower prints to spill into the hero.
-        const boundsFor = (el: HTMLElement) => {
-          const note = el.querySelector<HTMLElement>('.print-note');
-          const width = Math.max(el.offsetWidth, note ? note.offsetLeft + note.offsetWidth : 0);
-          const height = Math.max(el.offsetHeight, note ? note.offsetTop + note.offsetHeight : 0);
-          const margin = 24; // room for the tilt and a few pixels of ambient float
-          return {
-            minX: Math.min(0, copy.offsetLeft + copy.offsetWidth + margin - el.offsetLeft),
-            maxX: Math.max(0, scrap.clientWidth - el.offsetLeft - width - margin),
-            minY: Math.min(0, margin - el.offsetTop),
-            maxY: Math.max(0, scrap.clientHeight - el.offsetTop - height - margin),
-          };
-        };
-
-        // Float uses percentages and tilt; dragging/inertia owns x/y. Keeping
-        // these separate lets each print coast without snapping to its old pin.
-        frags.forEach((el, i) => {
-          const float = gsap.to(el, {
-            yPercent: i % 2 === 0 ? -1.5 : 1.2,
-            xPercent: i % 3 === 0 ? -1 : 0.8,
-            rotation: `+=${i % 2 === 0 ? 0.45 : -0.4}`,
-            duration: 11 + (i % 5) * 1.2,
-            ease: 'sine.inOut',
-            repeat: -1,
-            yoyo: true,
+    function placePrints(bottom: number, still: boolean) {
+      let delay = 0;
+      for (const print of prints) {
+        if (print.node.dataset.pasted) continue;
+        const center = (bottom-print.altitude)/height;
+        if (still || center > 1.15) {
+          print.finish?.();
+          print.node.dataset.pasted = 'instant';
+        } else if (!print.finish && center >= .095 && print.image.complete) {
+          print.finish = flyPrint(print.node, print.width, print.side, delay, () => {
+            print.finish = undefined;
           });
+          delay = Math.min(delay+75, 150);
+        }
+      }
+    }
+    function paint() {
+      frame = 0;
+      const bottom = strip.getBoundingClientRect().bottom;
+      const layer = flightLayer.getBoundingClientRect();
+      if (!height) return;
+      const showHole = bottom > length - .95*height && bottom < length+height;
+      if (showHole!==inRange) { inRange=showHole; setNearHole(showHole); }
+      const altitude = clamp(bottom/height);
+      field?.style.setProperty('--climb',String(smooth(altitude)));
+      field?.style.setProperty('--shade',String(smooth((bottom/height-.56)/.48)));
+      const still = reduce.matches;
+      placePrints(bottom, still);
+      const distance = Math.max(0,bottom-height);
+      const finale = height*(portrait ? .40 : .54);
+      const climb = Math.max(1,length-height-finale);
+      const progress = clamp(distance/climb);
+      const scenery = still ? 0 : progress;
+      const launch = altitude;
+      const capture = clamp((distance-climb)/finale);
+      const css = stage.style;
+      const craft = flightLayer.style;
 
-          if (cond.fine && el.matches('.print, .scrap-moon')) {
-            draggables.push(...Draggable.create(el, {
-              type: 'x,y',
-              bounds: boundsFor(el),
-              inertia: true,
-              throwResistance: 180,
-              minDuration: 1.8,
-              maxDuration: 6,
-              edgeResistance: 1,
-              overshootTolerance: 0,
-              minimumMovement: 4,
-              cursor: 'grab',
-              activeCursor: 'grabbing',
-              zIndexBoost: false,
-              onPressInit(this: Draggable) {
-                float.pause();
-                this.applyBounds(boundsFor(el));
-              },
-              onRelease() {
-                float.play();
-              },
-            }));
-          }
-        });
+      const now = performance.now();
+      // The top consumes the shuttle once. Opening the archive still requires
+      // an explicit click. A small tolerance handles fractional scroll pixels.
+      const atApex = length-bottom <= 2;
+      // Once the shuttle drifts close to the hole, it gets pulled in on its own.
+      const pull = pendingEntry || (!still && (atApex || capture >= .62)) ? 1 : Math.min(.83,capture);
+      const path = advance(Math.max(0,bottom/height),progress,pull,now,still);
+      const { phase, turn, separation, captured, failed, state } = path;
+      if (ship.dataset.flight !== state) ship.dataset.flight = state;
+      const diving = captured && phase < 1;
+      if (ship.dataset.diving !== String(diving)) ship.dataset.diving = String(diving);
+      if (path.animating) update();
+      if (pendingEntry && (phase === 1 || failed || still || state==='GROUNDED')) { pendingEntry=false; if (CORRIDOR_ENABLED) setCorridor(true); }
+      const wake = still || captured ? 0 : failed ? .32*failed.wake
+        : smooth((path.altitude-.155)/.18)*(1-turn*.84);
+      clouds?.style.setProperty('--wake',String(wake));
+      if (bottom < 0) {
+        craft.setProperty('--visible','0');
+        timeline.inert=true;
+        portal.disabled=true;
+        return;
+      }
 
-        const updateBounds = () => draggables.forEach((drag) => {
-          drag.applyBounds(boundsFor(drag.target as HTMLElement));
-        });
-        window.addEventListener('resize', updateBounds);
-        return () => {
-          window.removeEventListener('resize', updateBounds);
-          draggables.forEach((drag) => drag.kill());
-        };
-      },
-      root,
-    );
-    return () => mm.revert();
-  }, []);
+      // Only the vehicle follows the turn. The scenery and timeline keep
+      // tracking the page, even after the shuttle has crossed the horizon.
+      // A fast fling can skip the entire approach. Complete that turn during
+      // the start of the warp instead of teleporting to the mouth of the hole.
+      if (!captured) lastApproach = (path.altitude*height-height-climb)/(.84*finale);
+      const entry = captured
+        ? 1 - (1-Math.max(-.55,lastApproach))*(1-smooth(phase/.32))
+        : lastApproach;
+      const approachHole = clamp(entry);
+      const traveled = height + climb + Math.min(0,entry)*.84*finale;
+      const flight = still ? 0 : clamp((traveled-height)/climb);
+      const lift = clamp(path.altitude);
+      const lane = portrait ? 88 : 72;
+      const dive = phase*phase;
+      const { heading, climbY } = orbitalTrack(path.altitude, flight, portrait, width < height);
+      const cloudY = .255 + .30*smooth(lift);
+      const baseY = 1-launch + cloudY - climbY;
+      // Keep the flight on the same physical strip as the Polaroids. Its
+      // sticky layer sits beneath the paper so each pass occludes the hull.
+      const chapter = (traveled - (.555-climbY)*height - origin) / step;
+      const pass = glide(chapter, portrait, width/step, now,
+        !still && !failed && !captured && !turn && approachHole===0);
+      if (pass.moving) update();
+      const focusY = holeY + (bottom-length)/height;
+      const orbit = portalPass(
+        heading + (pass.x-heading)*pass.blend,
+        baseY + pass.heave*step/height,
+        (portrait ? -2 : -8)*(1-pass.blend) + pass.bank*pass.blend,
+        portrait, width/height, focusY, approachHole, dive,
+      );
+      const depth = (.44 + (portrait?.87:1.05)*smooth((lift-.06)/.94)
+        - (portrait?.54:.75)*smooth((flight-.06)/.82))*pass.scale;
+      let pose = { ...orbit, depth };
+      let signedTurn = still ? 0 : turn;
+      if (turn > 0 && !still) {
+        const offset = 1-launch;
+        turnOrigin ??= { ...pose, y:orbit.y-offset, altitude:path.altitude };
+        const inbound = returnPass(turnOrigin,path.altitude,turn,flight,climbY,portrait);
+        signedTurn *= inbound.side;
+        // If the visitor changes direction midair, ease back onto the track.
+        const weight = state === 'RETURNING' ? 1 : smooth(turn/.65);
+        const blend = (a:number,b:number) => a+(b-a)*weight;
+        pose = { x:blend(orbit.x,inbound.x), y:blend(orbit.y,inbound.y+offset),
+          bank:blend(orbit.bank,inbound.bank), depth:blend(depth,inbound.depth) };
+      } else {
+        // Start a return from the last visible glide, including its momentum.
+        turnOrigin = { ...pose, y:pose.y-(1-launch), altitude:path.altitude };
+      }
+      if (failed) {
+        // Cancel the sticky stage's own motion. The arc lives in screen
+        // coordinates, with only the cloud occlusion tied to the scenery.
+        pose = { x:(portrait?90:76)+failed.offset, y:1-launch+failed.y,
+          bank:failed.bank, depth:failed.scale };
+      }
+      if (still) pose = { x:lane, y:.24, bank:0, depth:1 };
+      let { x, y } = pose;
+      const { bank } = pose;
+      if (still || captured || failed || state === 'GROUNDED') { nudge.toX = nudge.toY = 0; }
+      else if (cursor && layer.width) {
+        const cx = layer.left+x/100*layer.width+nudge.toX, cy = layer.top+y*layer.height+nudge.toY;
+        const ax = cx-cursor.x, ay = cy-cursor.y, gap = Math.hypot(ax,ay);
+        const reach = Math.max(70, shipWidth*.75);
+        if (gap < reach) {
+          const push = reach-gap, margin = Math.max(60, shipWidth*.8);
+          const ux = gap ? ax/gap : 0, uy = gap ? ay/gap : -1;
+          nudge.toX = Math.max(margin-cx+nudge.toX, Math.min(innerWidth-margin-cx+nudge.toX, nudge.toX+ux*push));
+          nudge.toY = Math.max(margin-cy+nudge.toY, Math.min(innerHeight-margin-cy+nudge.toY, nudge.toY+uy*push));
+        }
+      }
+      const ease = 1-Math.exp(-Math.min(100,now-nudge.t)/140);
+      nudge.t = now;
+      nudge.x += (nudge.toX-nudge.x)*ease;
+      nudge.y += (nudge.toY-nudge.y)*ease;
+      if (Math.abs(nudge.toX-nudge.x)+Math.abs(nudge.toY-nudge.y) > .3) update();
+      if (layer.width && layer.height) { x += nudge.x/layer.width*100; y += nudge.y/layer.height; }
+      css.setProperty('--space-stars',String(smooth((bottom/height-.95)/.52)));
+      css.setProperty('--stars-y',(scenery*1140+capture*360)+'px');
+      css.setProperty('--near-y',(scenery*2680+capture*870)+'px');
+      css.setProperty('--haze-y',(scenery*520+capture*160)+'px');
+      // One chapter in focus at a time: the rest of the scrapbook recedes.
+      chapters.forEach((wrappers,i) => {
+        // Keep tall collections in focus while scrolling from the note to the last photo.
+        const center = bottom - height * .5;
+        const focusPoint = Math.min(chapterTops[i], Math.max(altitudes[i], center));
+        const off = Math.abs(center - focusPoint) / height;
+        const focus = (.42+.58*(1-smooth((off-.3)/.38))).toFixed(3);
+        for (const wrapper of wrappers) if (wrapper.style.opacity!==focus) wrapper.style.opacity=focus;
+      });
+      css.setProperty('--dark',String(.06+.78*smooth((bottom/height-.60)/.94)+.16*smooth(progress/.45)));
+      css.setProperty('--sky-in',String(smooth((launch-.05)/.75)));
+      // Feather the story sky into the hero wherever the rail ends on screen,
+      // so the hero's own sky and clouds show through in every time of day.
+      css.setProperty('--seam',(45*(1-smooth((bottom-height)/(.35*height))))+'%');
+      const clearOfClouds = smooth((lift-.07-.08*turn)/(.12+.15*turn));
+      // The foreground billows drift by -9% of the hero's offset. Fade
+      // inside their volume before the model can peek out below the bank.
+      const screenY = y+launch-1;
+      const veil = smooth((.25+.91*launch-screenY)/.15);
+      // Once a falling wing has crossed the cloud layer, another upward
+      // gesture cannot uncover it or carry it through the scrapbook.
+      if (state !== 'FALLING') fallVisibility = 1;
+      else fallVisibility = Math.min(fallVisibility,veil);
+      const skyVisibility = 1-smooth((bottom/height-.95)/.4);
+      const visibility = failed ? failed.visible*Math.min(veil,fallVisibility)*skyVisibility
+        : clearOfClouds*Number(phase < 1)*(1-turn*(1-veil));
+      // Express the fixed centre in the orbiter camera's coordinate system.
+      // Its 60-unit field spans twice the CSS width, before bank and depth.
+      const shipDepth = pose.depth*(1-.18*dive);
+      const radians = bank*Math.PI/180;
+      const dx = (.5-x/100)*width, dy = (y-focusY)*height;
+      const units = 30/Math.max(1,shipWidth*shipDepth);
+      if (visibility > 0) {
+        fly?.({progress:flight,bank,wing:pass.roll*pass.blend,still,capture:phase,launch:lift,turn:signedTurn,
+          targetX: (dx*Math.cos(radians)-dy*Math.sin(radians))*units,
+          targetY: (dx*Math.sin(radians)+dy*Math.cos(radians))*units,
+          release:path.release,separation,enginePower:path.enginePower,stall:failed});
+      }
+      craft.setProperty('--visible',String(visibility));
+      craft.setProperty('--thrust',String(path.enginePower));
+      // Pixels, so the ship moves on the compositor (transform), not by layout.
+      craft.setProperty('--ship-x',(x/100*layer.width).toFixed(1)+'px');
+      craft.setProperty('--ship-y',(y*layer.height).toFixed(1)+'px');
+      craft.setProperty('--depth',String(shipDepth));
+      if (diving && !fly) {
+        const pull = smooth((phase-.24)/.63);
+        const vanish = 1-smooth((phase-.74)/.26);
+        craft.setProperty('--fallback-width',String(1-pull));
+        craft.setProperty('--fallback-length',String((1+pull*1.25)*vanish));
+      }
+      craft.setProperty('--bank',bank+'deg');
+      craft.setProperty('--turn',(-180*signedTurn)+'deg');
+      portal.disabled = bottom < length - height*.12;
+      timeline.inert=launch<.95 || capture>.18;
+      const nearest = altitudes.reduce((best,a,i) =>
+        Math.abs(bottom-a-height*.5)<Math.abs(bottom-altitudes[best]-height*.5)?i:best,0);
+      if (nearest!==last) {
+        stops[last]?.removeAttribute('aria-current');
+        stops[nearest].setAttribute('aria-current','step');
+        last=nearest;
+      }
+    }
+    // One clock for the page: Lenis moves the scroll first on the GSAP
+    // ticker, then the story paints the same frame, so the ship never lags
+    // a frame behind the scroll.
+    let paintedY = NaN;
+    function update(){ frame = 1; }
+    const tick = () => { if (frame || scrollY!==paintedY) { paintedY = scrollY; paint(); } };
+    gsap.ticker.add(tick);
+    for (const {image} of prints) {
+      image.addEventListener('load',update,{signal:controller.signal});
+      image.addEventListener('error',update,{signal:controller.signal});
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    observer.observe(stage);
+    window.addEventListener('scroll',update,{passive:true});
+    window.addEventListener('resize',measure);
+    reduce.addEventListener('change',update);
+    measure();
+    return ()=>{
+      clouds?.style.removeProperty('--wake');
+      field?.style.removeProperty('--climb');
+      field?.style.removeProperty('--shade');
+      portal.removeEventListener('click',requestEntry);
+      for (const print of prints) {
+        print.finish?.();
+        delete print.node.dataset.pasted;
+      }
+      controller.abort();
+      near.disconnect();
+      observer.disconnect();
+      gsap.ticker.remove(tick);
+      window.removeEventListener('scroll',update);
+      window.removeEventListener('resize',measure);
+      reduce.removeEventListener('change',update);
+    };
+  },[]);
 
   return (
-    <section id="zone-space" className="zone zone-space" ref={root} aria-labelledby="space-title">
-      {/* LINKEDIN — a draggable rail of embedded posts, sitting ABOVE the
-          scrapbook. Iframes lazy-load as they scroll into view. Hidden via
-          SHOW_LINKEDIN — flip the flag to remove. */}
-      {SHOW_LINKEDIN && (
-        <div className="space-projects" data-reveal>
-          <header className="space-projects-head">
-            <p className="space-eyebrow">
-              <span aria-hidden>&#8627;</span> Out loud, in public
-            </p>
-            <h3 className="display space-projects-title">
-              On <span className="hand-accent">LinkedIn</span>
-            </h3>
-          </header>
+    <section id="zone-space" aria-label="My journey">
+      <div className="story-rail" ref={rail}>
+        <div className="story-stage">
+          <div className="ascent" aria-hidden>
+            <div className="orbit" />
+            <div className="haze" />
+          </div>
+          <nav className="story-timeline" aria-label="Story chapters">
+            {memories.map(({chapter},i) => <button key={chapter} aria-label={chapter} onClick={()=>{
+              const rect=rail.current!.querySelectorAll('.story-note')[i].getBoundingClientRect();
+              const spread = i === 0 ? rail.current!.querySelector<HTMLElement>('[data-file="portrait.jpg"]') : null;
+              const lift = spread ? Math.min(innerHeight * .32, spread.offsetWidth * (innerWidth < 700 ? 1.8 : .7)) : 0;
+              scrollToPosition(window.scrollY+rect.top+rect.height/2-innerHeight*.5-lift);
+            }}><span>{chapter}</span></button>)}
+          </nav>
+        </div>
+        <div className="story-objects">
+          <div data-orbit="moon"><button className="moon-pass" data-float="moon" aria-label="Nudge the Moon"/></div>
+          <div data-orbit="satellite"><button className="satellite-pass" data-float="satellite" aria-label="Nudge the satellite"/></div>
+          {(['telescope','station','capsule','probe'] as const).map(name=>(
+            <div key={name} data-orbit={name}>
+              <button data-float={name} data-model={name} aria-label={'Spin the '+name}><CanvasModel name={name}/></button>
+            </div>
+          ))}
+        </div>
+        <TopBlackHole near={nearHole && !corridor} enter={CORRIDOR_ENABLED ? ()=>setCorridor(true) : warpHome} />
+        <Scrapbook open={open} openBook={()=>setBookOpen(true)} />
+      </div>
+      {bookOpen && <Sketchbook close={() => setBookOpen(false)} />}
+      {viewer && <Viewer {...viewer} onClose={()=>setViewer(undefined)}/>}
+      {corridor && <Corridor close={()=>setCorridor(false)}>
+      <InfiniteArchive open={open}>
+        <div className="space-projects">
           <div className="space-projects-stage space-projects-stage--li">
             <LinkedInCarousel posts={LINKEDIN_POSTS} />
           </div>
         </div>
-      )}
-
-      <div className="scrap">
-        {/* a slow body in high orbit, drifting BEHIND the collage in the
-            exosphere. Decorative; sits below the prints, never takes the pointer. */}
-        <div className="sat-field" aria-hidden>
-          <div className="sat-anchor">
-            <div className="sat-orbit">
-              <div className="sat-arm">
-                <Image
-                  className="sat"
-                  src="/space/satellite.png"
-                  alt=""
-                  width={1114}
-                  height={512}
-                  sizes="(min-width: 1025px) 18vw, 17rem"
-                  loading="lazy"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* hand-drawn thread that loosely strings the cluster together */}
-        <svg className="thread" viewBox="0 0 1000 1400" preserveAspectRatio="none" aria-hidden>
-          <path transform="translate(380 0)" d="M120,120 C300,90 360,300 300,420 C250,520 90,640 150,760 C210,880 520,820 640,900" />
-        </svg>
-
-        {/* FAR depth — the doodle layer drifts behind the prints */}
-        <div className="par-far">
-          {DOODLES.map((d, i) => (
-            <span
-              key={`${d.kind}-${i}`}
-              className={`frag doodle doodle--${d.kind}`}
-              data-rot={d.rot}
-              style={{ top: d.top, left: d.left, ['--ds' as string]: d.size }}
-              aria-hidden
-            >
-              <DoodleSvg kind={d.kind} />
-            </span>
-          ))}
-        </div>
-
-        {/* Prints cluster right; the stationary manifesto stays on the left. */}
-        <div className="par-near">
-          {/* the moon — a self-portrait framed in the lunar surface, floating in
-              the cosmos (no print frame/tape; it IS the sky). Anchors the cluster. */}
-          <figure className="frag scrap-moon" data-rot="-2" style={{ top: '4%', left: '39%' }}>
-            <Image
-              src="/hero/moon-window.png"
-              alt="Sameer leaning out of a window cut into the moon"
-              width={1628}
-              height={1626}
-              sizes="(min-width: 1025px) 19vw, 78vw"
-              loading="lazy"
-              draggable={false}
-            />
-            <figcaption className="print-note">
-              <span className="note-hand">this is me, mid-idea</span>
-              <span className="note-kind">somewhere off-world</span>
-            </figcaption>
-          </figure>
-
-          {PRINTS.map((p) => (
-            <figure
-              key={p.src}
-              className={`frag print note-${p.notePos ?? 'below'}`}
-              data-rot={p.rot}
-              data-tape={p.tape ?? 'none'}
-              style={{ top: p.top, left: p.left, zIndex: p.z, ['--pw' as string]: p.w }}
-            >
-              <span className="print-frame">
-                <Image
-                  src={p.src}
-                  alt={p.alt}
-                  width={p.iw}
-                  height={p.ih}
-                  sizes="(min-width: 1025px) 17vw, 40vw"
-                  loading="lazy"
-                  draggable={false}
-                />
-              </span>
-              <figcaption className="print-note">
-                <span className="note-hand">{p.note}</span>
-                <span className="note-kind">{p.kind}</span>
-              </figcaption>
-            </figure>
-          ))}
-
-          {/* THE MANIFESTO — clean column, left side, lots of air */}
-          <div className="scrap-copy frag" data-rot="0" style={{ top: '6%', left: '0%' }}>
-            <p className="space-eyebrow">
-              <span aria-hidden>&#8627;</span> Beyond the product work
-            </p>
-
-            <h2 id="space-title" className="display space-title">
-              Innovation-driven,
-              <br />
-              code-curious,
-              <br />
-              always <span className="hand-accent">making</span>.
-            </h2>
-
-            <p className="space-lede">
-              I&rsquo;m Sameer Kapil. By day I design products at Virgio. But the itch
-              doesn&rsquo;t stop at the day job — I write code, enter competitions, and
-              turn up to every session where people build things from nothing.
-            </p>
-
-            <p className="space-note">
-              I love the making itself. A prototype in code, a half-broken demo at 2am,
-              a thing that didn&rsquo;t exist yesterday. That&rsquo;s the part I chase.
-            </p>
-
-            <p className="space-ps">ps: if i&rsquo;m quiet, i&rsquo;m probably building something.</p>
-          </div>
-        </div>
-      </div>
+      </InfiniteArchive>
+      </Corridor>}
     </section>
   );
 }

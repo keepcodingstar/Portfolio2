@@ -16,9 +16,9 @@ import { useAltitude, type ZoneId } from '@/components/AltitudeProvider';
  */
 
 const STOPS: { id: ZoneId; label: string }[] = [
-  { id: 'zone-space', label: 'About Me' },
+  { id: 'zone-space', label: 'About me' },
   { id: 'zone-sky', label: 'Home' },
-  { id: 'zone-work', label: 'My Work' },
+  { id: 'zone-work', label: 'My work' },
   { id: 'zone-ground', label: 'Contact' },
 ];
 
@@ -26,6 +26,8 @@ export default function BottomNav() {
   const { active, goTo } = useAltitude();
 
   return (
+    <>
+    <div aria-hidden className="dock-mist"><i/><i/><i/><i/><i/></div>
     <div
       className={`navbar glass glass--react${active === 'zone-ground' ? ' is-tucked' : ''}`}
       aria-label="Site"
@@ -60,5 +62,6 @@ export default function BottomNav() {
         ))}
       </nav>
     </div>
+    </>
   );
 }

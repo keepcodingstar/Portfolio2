@@ -1,0 +1,74 @@
+# Sameer Kapil portfolio
+
+An altitude journey: the page loads at the sky (`SkyHero`). Scrolling up rises
+into space (personal story, black hole, design-engineering corridor);
+scrolling down descends through the work to the ground footer.
+Read `PRODUCT.md` and `DESIGN.md` before design work.
+
+## Working rules
+
+- Work on `design/shuttle-flight`. Never push to `main`, never force push.
+- Do not commit or push unless Sameer asks.
+- Never invent achievements, metrics or personal facts. Never replace his
+  photos or artwork with placeholders.
+- Respect `prefers-reduced-motion` everywhere.
+
+## Commands
+
+```sh
+npm run dev                       # localhost:3000
+npm run typecheck
+node --test scripts/test-flight.mjs
+npm run build                     # stop the dev server first (shared .next)
+```
+
+## The story section (`components/zones/SpaceZone.tsx`)
+
+- `memories` holds the chapters. Each chapter has an anchor
+  `[x %, altitude in steps, width]` for desktop and phone, and its prints,
+  book and toys are offsets `[dx, dy, width]` in print units from that
+  anchor, so a cluster stays grouped at every viewport.
+- Layers, back to front: `.story-stage` (sky, black hole, timeline) →
+  `.scrapbook--far` → `.story-flight` (the shuttle) → `.scrapbook--near`
+  (notes and prints marked `front`). The shuttle passes over far prints and
+  behind near ones. Scale the shuttle down (< .85) where it passes behind a
+  near print and up (> 1.1) where it skims a far one.
+- The shuttle's lateral route through the story is `wide` / `narrow` in
+  `components/zones/flightPath.ts`. Waypoint chapters use the same altitude
+  units as the layout. Keep the launch lane (x ≈ 66–80 %) clear below
+  altitude ~2.3 on desktop and ~3.3 on phone.
+- If you add or move the last chapter, update the rail height coefficients in
+  `app/globals.css` (`.story-rail` desktop, phone and tablet-portrait rules)
+  and the desktop bank fade in `storyPass`.
+- Phone portrait (< 700 px) has its own art direction (`phone` values).
+  Tablet portrait reuses the desktop values with a 44vw step.
+
+## Shuttle flight (must be preserved)
+
+`createFlightPath` in `flightPath.ts` owns a state machine: READY →
+LAUNCHING → ASCENDING → ORBITING, RETURNING → GROUNDED, then a failed
+second launch (FAILED_LAUNCH → FALLING), and CONSUMED by the black hole.
+Staging is irreversible and time-based; never turn it into a scroll scrub.
+`scripts/test-flight.mjs` covers it.
+
+## Decisions log
+
+- 2026-12: Story redesign. Chapters regrouped into clusters spread left,
+  centre and right; copy rewritten as one narrative; NextLeap prints scaled
+  down; payment-flows and fair thumbnails removed from the story (still in
+  the archive); Fontober (Oct 2025) sits in the Community chapter; new chapter 12
+  "Off the clock" (games, football, badminton) with original SVG stickers in
+  `public/journey/{controller,football,shuttlecock}.svg` that react on press.
+- Chapters are separate moments, not a cause-and-effect chain. Keep dates
+  right (BTech ended 2024; CEED taken 2024; Fontober top 21 was October 2025) and don't link
+  unrelated events in the copy.
+- 2026-12-20: Project highlights, Side projects and Off the clock chapters removed; the
+  Off the clock 3D toys are scattered through other chapters. Loose edge photos
+  removed. Moon is static and sits on the left. The shuttle eases a short way away from a cursor that touches it and stays there (no chase, no return).
+- 2026-12-20: Performance. The black hole renders at dpr .62; the hero clouds
+  stop their render loop when no cloud is in frame; the warp and black-hole
+  code load lazily; the story paints on the GSAP ticker right after Lenis;
+  Clarity loads after the page is idle.
+- 2026-12-20: VIT chapter got four small selfie prints (vit-*.webp) in their own
+  cluster; every chapter above it moved up .35 step (waypoints, orbits, rail
+  heights and the flight test ranges moved with it).

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import localFont from 'next/font/local';
-import { Caveat } from 'next/font/google';
+
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import Clarity from '@/components/Clarity';
@@ -9,31 +8,6 @@ import ProjectNavigation from '@/components/work/ProjectNavigation';
 import SmoothScroll from '@/components/SmoothScroll';
 import 'lenis/dist/lenis.css';
 import './globals.css';
-
-/**
- * Display = Awesome Serif (local, weight 400). Body = Helvetica Neue via the
- * system stack in globals.css (Helvetica Neue → Helvetica → Arial) — only the
- * Black Italic Helvetica file is on hand, unusable for body, so we lean on the
- * system face until the licensed Roman/Medium weights are dropped in.
- */
-const awesomeSerif = localFont({
-  src: '../public/fonts/AwesomeSerif-Regular.otf',
-  weight: '400',
-  variable: '--font-awesome-serif',
-  display: 'swap',
-});
-
-/**
- * Script accent = Caveat. Used for exactly ONE emphasised word in the hero
- * statement (the kinetic hand-written "yes"), in ion-teal. Deliberate single-use
- * second face, not a body option.
- */
-const caveat = Caveat({
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-caveat',
-  display: 'swap',
-});
 
 const SITE_URL = 'https://sameerkapil.com';
 const SITE_DESCRIPTION =
@@ -131,7 +105,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${awesomeSerif.variable} ${caveat.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       {/* the pre-paint script below mutates body's className (adds `preloading`)
           before React hydrates, so suppress the expected attribute mismatch here too */}
       <body suppressHydrationWarning>

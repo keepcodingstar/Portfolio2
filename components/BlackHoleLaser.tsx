@@ -25,6 +25,8 @@ precision highp float;
 precision highp int;
 
 uniform float iTime;
+uniform sampler2D uStars;
+uniform bool uLensStars;
 uniform vec3  iResolution;
 uniform vec3  uColor;
 uniform float uFade;
@@ -176,6 +178,36 @@ void main(){
   float lum = max(col.r, max(col.g, col.b));
   float aGlow = clamp(lum * (0.85 + 0.6 * uFogIntensity), 0.0, 1.0);
   float a   = clamp(max(aGlow, captured * uFade), 0.0, 1.0);
+  // Sample the same background stars through a thin gravitational lens.
+  // The radial mapping stretches them tangentially close to the shadow.
+  // Keep the disk emission and captured rays untouched.
+  if (uLensStars && captured < .5 && a < 1.) {
+    float r = length(uv);
+    float weight = 1. - smoothstep(.235, .40, r);
+    vec2 source = uv * (1. - weight * .197 * .197 / max(.001, r*r));
+    vec2 tile = source * iResolution.y / (iResolution.z * vec2(840.,630.)) + vec2(.33,.64);
+    float star = texture2D(uStars, tile).a * weight * .84;
+    float lens = (1.-a) * weight;
+    vec3 light = vec3(.018,.027,.058) + vec3(.84,.91,1.) * star;
+    col = (col*a + lens*light) / max(.0001, a+lens);
+    a += lens;
+  }
+  // Lens bloom in screen space. A narrow hot rim spills into a much
+  // wider, dimmer halo. The centre stays opaque even under the glare.
+  if (uLensStars) {
+    float radius = length(uv);
+    float edge = abs(radius-.185);
+    float halo = .39*exp(-edge*edge*73.) + .32*exp(-edge*edge*620.);
+    float diskGlow = exp(-pow(abs(uv.y+.026)*18.,2.)-uv.x*uv.x*12.);
+    vec2 knot = uv-vec2(.173,-.027);
+    float glint = exp(-dot(knot,knot)*147.);
+    float bloom = (halo + .28*diskGlow + .42*glint) * uFade;
+    vec3 spill = mix(vec3(.96,.62,.44),vec3(1.,.91,.81),min(1.,bloom));
+    vec3 emitted = min(vec3(1.),col) * a;
+    vec3 lit = emitted + (1.-emitted) * spill * (1.-exp(-bloom));
+    a = max(a,max(lit.r,max(lit.g,lit.b)));
+    col = lit / max(.0001,a);
+  }
   gl_FragColor = vec4(col, a);
 }
 `;
@@ -184,6 +216,8 @@ export interface BlackHoleLaserProps {
   className?: string;
   style?: CSSProperties;
   dpr?: number;
+  frozen?: boolean;
+  lensStars?: boolean;
   /** Ring (accretion disk) color — the laser hue. */
   color?: string;
   /** Ring radius as a fraction of screen height. */
@@ -212,6 +246,8 @@ export const BlackHoleLaser = ({
   className,
   style,
   dpr,
+  frozen = false,
+  lensStars = false,
   color = '#ff7a1a',
   ringRadius = 0.26,
   thickness = 0.05,
@@ -232,20 +268,25 @@ export const BlackHoleLaser = ({
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: false,
-      alpha: true,                 // composite over the starfield — no black box
-      premultipliedAlpha: false,
-      depth: false,
-      stencil: false,
-      powerPreference: 'high-performance',
-    });
+    // Leave the static ring visible on devices without WebGL2.
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: true,                 // composite over the starfield — no black box
+        premultipliedAlpha: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'high-performance',
+      });
+    } catch { return; }
     // Fixed pixel ratio, chosen once. We deliberately do NOT scale this at
     // runtime: reallocating the backing store flashes the canvas for a frame,
     // and a settling up/down ramp reads as repeated startup flicker.
     dprRef.current = Math.min(dpr ?? (window.devicePixelRatio || 1), 1.75);
     renderer.setPixelRatio(dprRef.current);
     renderer.setClearColor(0x000000, 0);
+    renderer.debug.checkShaderErrors = false; // the log read stalls the GPU
     const canvas = renderer.domElement;
     canvas.style.width = '100%';
     canvas.style.height = '100%';
@@ -258,7 +299,11 @@ export const BlackHoleLaser = ({
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
 
     const [cr, cg, cb] = hexToVec3(color);
+    const stars = lensStars ? new THREE.TextureLoader().load('/journey/stars.svg') : null;
+    if (stars) stars.wrapS = stars.wrapT = THREE.RepeatWrapping;
     const uniforms = {
+      uStars: { value: stars },
+      uLensStars: { value: lensStars },
       iTime: { value: 0 },
       iResolution: { value: new THREE.Vector3(1, 1, 1) },
       uColor: { value: new THREE.Vector3(cr, cg, cb) },
@@ -299,7 +344,10 @@ export const BlackHoleLaser = ({
     let resizeRaf = 0;
     const onResize = () => {
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
-      resizeRaf = requestAnimationFrame(setSize);
+      resizeRaf = requestAnimationFrame(() => {
+        setSize();
+        if (frozen) renderer.render(scene, camera);
+      });
     };
     const ro = new ResizeObserver(onResize);
     ro.observe(mount);
@@ -343,7 +391,7 @@ export const BlackHoleLaser = ({
 
       renderer.render(scene, camera);
     };
-    raf = requestAnimationFrame(animate);
+    if (!frozen) raf = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(raf);
@@ -351,6 +399,7 @@ export const BlackHoleLaser = ({
       ro.disconnect();
       io.disconnect();
       document.removeEventListener('visibilitychange', onVis);
+      stars?.dispose();
       geometry.dispose();
       material.dispose();
       renderer.dispose();
@@ -358,7 +407,7 @@ export const BlackHoleLaser = ({
       if (mount.contains(canvas)) mount.removeChild(canvas);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dpr]);
+  }, [dpr, frozen, lensStars]);
 
   useEffect(() => {
     const u = uniformsRef.current;

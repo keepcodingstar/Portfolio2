@@ -45,7 +45,7 @@ const CASES: Case[] = [
     name: 'Clarifying Prices for Fashion Shoppers',
     context:
       'A bill-style price breakdown. Silver at DIGIES for a trust-building element, and company IP behind Econic Fair.',
-    meta: '500K+ organic views · customer’s post',
+    meta: '500K+ organic views on a customer’s post',
     href: '/work/fair-pricing',
     img: { src: '/work/fair-pricing/thumb-trust.webp', alt: 'Breaking Prices, Building Trust — Fair Pricing widget, pricing sketches, and DIGIES award' },
   },
@@ -53,7 +53,7 @@ const CASES: Case[] = [
     name: 'Audio Experience for Fragrance Discovery',
     context:
       'Sound of the Scent for Amodira. I led concept development and interaction design, and created eight tracks using AI to convey each perfume’s character and mood.',
-    meta: '2nd most interacted · after the Back button',
+    meta: '2nd most interacted, after the Back button',
     href: '/work/amodira',
     img: { src: '/work/amodira/thumb.jpg', alt: 'Amodira fragrance with its sound layers' },
   },
@@ -61,7 +61,7 @@ const CASES: Case[] = [
     name: econicTitle,
     context:
       'Virgio’s anniversary “anti-sale”, every garment at cost. A Preview toggle let shoppers see every sale price days early. Best Brand Campaign, e4m RetailEX 2026.',
-    meta: '50× revenue · sale days',
+    meta: '50× revenue on sale days',
     href: '/work/econic',
     img: { src: '/work/econic/thumb-fair-25.webp', alt: 'Eco-nic Fair ’25 campaign — Preview cost to make toggle and Zero Margins. Zero Markup.' },
   },
@@ -98,7 +98,7 @@ function CardInner({ c, i }: { c: Case; i: number }) {
           <span className="gc-meta">{c.meta}</span>
           {c.href ? (
             <span className="gc-go">
-              Read study <span className="ar" aria-hidden>→</span>
+              Read study
             </span>
           ) : (
             <span className="gc-soon">In writing</span>
@@ -149,7 +149,7 @@ export default function WorkZone() {
       <div className="panel wide">
         <div className="section-head">
           <h2 id="work-title" className="display">Case studies</h2>
-          <Link href="/work" className="count work-all">All work →</Link>
+          <Link href="/work" className="count work-all">All work</Link>
         </div>
         <div className="work-stack" ref={stackRef}>
           {CASES.map((c, i) => (

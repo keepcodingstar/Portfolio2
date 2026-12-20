@@ -7,29 +7,12 @@ import Odometer from '@/components/Odometer';
 // to useEffect during SSR where layout effects can't run.
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-// Every document load of the homepage plays the same brief 0→100 count (first
-// visit, hard reload, bookmark, black-hole reload). In-session SPA returns play
-// NOTHING — the `pl-cover` class (added once per document load by layout.tsx's
-// pre-paint script) is the marker that an intro is owed; once it's gone,
-// remounts skip.
-
+// The count and the first painted cloud frame run in parallel. The exit
+// waits for both. These deadlines only guard against missing events.
 const COUNT_SPEED = 1.15;
+const CLOUD_WAIT_MS = 4200;
+const FADE_SAFETY_MS = 2200;
 
-/**
- * Intro only — the number counting 0 → 100 over a faint haze, with the page's
- * clouds (<CloudField/>) covering the sky behind it the whole time.
- *
- * The clouds don't live here: they belong to the page. The instant the count
- * lands we fire `preloader:done` — CloudField catches it and SCATTERS the cover
- * apart into the resting bank, while this layer's number + haze lift away and
- * unmount. Reduced motion skips the count entirely.
- */
-
-const REVEAL_MS = 700; // number + haze lift away, then the layer unmounts
-const CLOUD_REVEAL_MS = 800; // matches the single intro-cover dissolve in CSS
-
-/** The loader number is an <Odometer /> rolling 0 → 100. A safety timeout
- *  guarantees the intro proceeds even if the odometer's completion never fires. */
 function Counter({
   onDone,
   speed,
@@ -60,8 +43,8 @@ function Counter({
 }
 
 export default function Preloader() {
-  const [phase, setPhase] = useState<'count' | 'reveal' | 'done'>('count');
-  const revealTimer = useRef(0);
+  const [done, setDone] = useState(false);
+  const exitSafety = useRef(0);
   const completed = useRef(false);
   const countFinished = useRef(false);
   const cloudsRevealed = useRef(false);
@@ -69,13 +52,13 @@ export default function Preloader() {
   const finishWhenReady = useCallback(() => {
     if (completed.current || !countFinished.current || !cloudsRevealed.current) return;
     completed.current = true;
-    setPhase('reveal');
+    // The same DOM change starts the digit and navigation fades. A delayed
+    // React commit (e.g. a pending cloud texture) can't leave the digits up
+    // while the hero timeline is already playing.
     document.body.classList.remove('preloading');
     window.dispatchEvent(new Event('preloader:done'));
-    revealTimer.current = window.setTimeout(() => setPhase('done'), REVEAL_MS);
+    exitSafety.current = window.setTimeout(() => setDone(true), FADE_SAFETY_MS);
   }, []);
-
-  useEffect(() => () => window.clearTimeout(revealTimer.current), []);
 
   useIsomorphicLayoutEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -94,7 +77,7 @@ export default function Preloader() {
     if (!shouldPlay) {
       document.documentElement.classList.remove('pl-cover', 'pl-reveal');
       document.body.classList.remove('preloading');
-      setPhase('done');
+      setDone(true);
       return;
     }
 
@@ -106,40 +89,38 @@ export default function Preloader() {
     // below (NOT via body overflow, which would clamp AltitudeProvider's
     // centre-anchor scroll back to the top).
 
-    // Drop the pre-paint cover (html.pl-cover, set in layout.tsx before the page
-    // rendered) once the clouds have actually painted their first frame: the
-    // cover dissolves out AS the clouds materialise underneath, so they read as
-    // fading in — not popping in fully-formed when a blind timer lifts the cover.
-    // A safety timeout clears it even if the canvas never signals.
+    // Keep the opaque first-paint cover through the initial WebGL draw.
+    // Wait for the actual fade, even if a busy first frame delays its start.
     const root = document.documentElement;
-    let dropId = 0;
-    let revealed = false;
-    const reveal = () => {
-      if (revealed) return;
-      revealed = true;
-      root.classList.add('pl-reveal');
-      dropId = window.setTimeout(() => {
-        root.classList.remove('pl-cover', 'pl-reveal');
-        cloudsRevealed.current = true;
-        finishWhenReady();
-      }, CLOUD_REVEAL_MS);
+    let fadeSafety = 0;
+    const uncover = () => {
+      if (cloudsRevealed.current) return;
+      window.clearTimeout(fadeSafety);
+      root.classList.remove('pl-cover', 'pl-reveal');
+      cloudsRevealed.current = true;
+      finishWhenReady();
     };
-    window.addEventListener('clouds:ready', reveal, { once: true });
-    // Give slow devices time to actually draw. The old 1.6s deadline exposed an
-    // empty canvas, then the fully formed cloud bank popped in afterwards.
-    const safetyId = window.setTimeout(reveal, 6000);
+    const onFadeEnd = (event: AnimationEvent) => {
+      if (event.animationName === 'intro-uncover' && event.target === document.body) uncover();
+    };
+    const reveal = () => {
+      window.clearTimeout(safetyId);
+      window.removeEventListener('clouds:ready', reveal);
+      root.classList.add('pl-reveal');
+      fadeSafety = window.setTimeout(uncover, FADE_SAFETY_MS);
+    };
+    document.body.addEventListener('animationend', onFadeEnd);
+    window.addEventListener('clouds:ready', reveal);
+    const safetyId = window.setTimeout(reveal, CLOUD_WAIT_MS);
     return () => {
       window.removeEventListener('clouds:ready', reveal);
-      clearTimeout(safetyId);
-      clearTimeout(dropId);
+      document.body.removeEventListener('animationend', onFadeEnd);
+      window.clearTimeout(safetyId);
+      window.clearTimeout(fadeSafety);
+      window.clearTimeout(exitSafety.current);
+      root.classList.remove('pl-reveal');
     };
   }, [finishWhenReady]);
-
-  // safety net: if we ever reach 'done' without having signalled (shouldn't
-  // happen), make sure the flag is dropped so the nav can never stay hidden.
-  useEffect(() => {
-    if (phase === 'done') document.body.classList.remove('preloading');
-  }, [phase]);
 
   // Lock USER scrolling while the intro is up (count + reveal). We deliberately
   // do NOT use overflow:hidden — that collapses the page height and yanks
@@ -148,7 +129,7 @@ export default function Preloader() {
   // scroll keys. Programmatic window.scrollTo (the sky anchor) is unaffected, so
   // the hero still lands centred; the moment the loader clears, scroll is free.
   useEffect(() => {
-    if (phase === 'done') return;
+    if (done) return;
     const block = (e: Event) => e.preventDefault();
     const SCROLL_KEYS = new Set([
       'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar',
@@ -164,7 +145,7 @@ export default function Preloader() {
       window.removeEventListener('touchmove', block);
       window.removeEventListener('keydown', onKey);
     };
-  }, [phase]);
+  }, [done]);
 
   const handleCountDone = useCallback(() => {
     countFinished.current = true;
@@ -173,23 +154,17 @@ export default function Preloader() {
     finishWhenReady();
   }, [finishWhenReady]);
 
+  if (done) return null;
   return (
-    <>
-      {/* INTRO ONLY — a white field + the counting number. On reveal the white
-          fades to show the hero, then the whole layer unmounts at 'done'. The
-          live-page clouds (<CloudField/>) enter on the `preloader:done` signal. */}
-      {phase !== 'done' && (
-        <>
-          <div className={`pl-sky${phase === 'reveal' ? ' hide' : ''}`} aria-hidden />
-          <div className={`loader-core${phase === 'reveal' ? ' hide' : ''}`}>
-            <Counter
-              onDone={handleCountDone}
-              speed={COUNT_SPEED}
-              timeoutMs={5000}
-            />
-          </div>
-        </>
-      )}
-    </>
+    <div
+      className="loader-core"
+      onAnimationEnd={(event) => {
+        if (event.animationName !== 'intro-exit') return;
+        window.clearTimeout(exitSafety.current);
+        setDone(true);
+      }}
+    >
+      <Counter onDone={handleCountDone} speed={COUNT_SPEED} timeoutMs={5000} />
+    </div>
   );
 }

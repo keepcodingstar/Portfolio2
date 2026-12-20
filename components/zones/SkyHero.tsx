@@ -98,16 +98,21 @@ export default function SkyHero() {
           };
         }
 
-        // hide first so nothing flashes under the white preloader field
-        gsap.set('.reveal', { autoAlpha: 0, y: 26 });
-        gsap.set('.sky-edge', { autoAlpha: 0 });
-        // portrait + cloud bank fade only (no transform) so they never fight the
-        // CSS drift/float animations on their sprites
-        gsap.set('.sky-portrait', { autoAlpha: 0 });
-        gsap.set('.sky-cloud-bank', { autoAlpha: 0 });
+        // Keep the CSS float and drift transforms on the artwork. Fade the
+        // atmosphere first, then let the headline take over from the digits.
+        gsap.set(text, { autoAlpha: 0, y: 14 });
+        gsap.set([...edges, ...portrait, ...bank], { autoAlpha: 0 });
 
-        // play AFTER the curtain begins parting; the delay lands the statement as
-        // the centre clears (clouds settle to the sides/bottom).
+        // Background sprites share one texture. If it's still missing when
+        // the loader times out, fade them in at their own resting opacities.
+        const hero = root.current!;
+        const sprite = new window.Image();
+        sprite.src = '/hero/cloud.png';
+        if (!sprite.complete) {
+          hero.setAttribute('data-waiting-for-clouds', '');
+          sprite.onload = () => hero.removeAttribute('data-waiting-for-clouds');
+        }
+
         let played = false;
         let fallback = 0;
         let timeline: gsap.core.Timeline | undefined;
@@ -116,17 +121,19 @@ export default function SkyHero() {
           played = true;
           appeared = true;
           window.clearTimeout(fallback);
-          timeline = gsap
-            .timeline({ defaults: { ease: 'power3.out' }, delay: 0.9 })
-            .to('.sky-cloud-bank', { autoAlpha: 1, duration: 1.6 }, 0)
-            .to('.sky-portrait', { autoAlpha: 1, duration: 1.3 }, 0.1)
-            .to('.reveal', { autoAlpha: 1, y: 0, duration: 1, stagger: 0.09 }, 0.15)
-            .to('.sky-edge', { autoAlpha: 1, duration: 0.8 }, 0.55);
+          timeline = gsap.timeline({ defaults: { ease: 'sine.inOut' } })
+            .to(bank, { autoAlpha: 1, duration: 0.45 }, 0)
+            .to(portrait, { autoAlpha: 1, duration: 0.45 }, 0.06)
+            .to(text, { autoAlpha: 1, duration: 0.36, stagger: 0.045 }, 0.18)
+            .to(text, { y: 0, duration: 0.44, stagger: 0.045, ease: 'power2.out' }, 0.18)
+            .to(edges, { autoAlpha: 1, duration: 0.38 }, 0.26);
         };
 
         window.addEventListener('preloader:done', play, { once: true });
         fallback = window.setTimeout(play, 7000);
         return () => {
+          sprite.onload = null;
+          hero.removeAttribute('data-waiting-for-clouds');
           window.removeEventListener('preloader:done', play);
           clearTimeout(fallback);
           timeline?.kill();
@@ -150,7 +157,6 @@ export default function SkyHero() {
         Create <span className="sky-corner-arrow" aria-hidden>›</span> Consume
       </p>
 
-      {/* ↑ the creative world — a real button, line drawn off the top edge */}
       <button
         type="button"
         className="sky-edge up"
@@ -169,7 +175,11 @@ export default function SkyHero() {
           reveal-timed so nothing pops in ahead of the portrait. */}
       <div className="sky-cloud-bank" aria-hidden>
         <span className="sky-bank sky-bank--tl" />
-        <span className="sky-bank sky-bank--tr" />
+        <span className="sky-cluster">
+          <span className="sky-bank sky-bank--tr" />
+          <span className="sky-bank sky-bank--left" />
+          <span className="sky-bank sky-bank--right" />
+        </span>
         <span className="sky-bank sky-bank--shoulder" />
         <span className="sky-bank sky-bank--base" />
       </div>
@@ -182,6 +192,7 @@ export default function SkyHero() {
       <figure className="sky-portrait" aria-hidden>
         <Image
           className="sky-portrait-img"
+          onLoad={(event) => event.currentTarget.setAttribute('data-loaded', '')}
           src="/hero/sameer-cloud.png"
           alt=""
           width={1800}
@@ -236,6 +247,7 @@ export default function SkyHero() {
       >
         <span className="fc-dest">The professional side</span>
         <span className="fc-arrow" aria-hidden>↓</span>
+
       </button>
     </section>
   );

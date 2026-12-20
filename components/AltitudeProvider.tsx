@@ -133,12 +133,23 @@ export default function AltitudeProvider({ children }: { children: ReactNode }) 
     const atmos =
       lo.id === 'zone-space' && hi.id === 'zone-sky' ? Math.pow(t, 2.4) : t;
 
+    // Fade the sky and its clouds together during the first screen below home.
+    const below = Math.min(1, Math.max(0, (y - ms[1].mid) / vhRef.current));
+    const descent = (below * below * (3 - 2 * below)).toFixed(3);
+    for (const layer of layers.current.sky) {
+      if (layer.style.getPropertyValue('--descent') !== descent) {
+        layer.style.setProperty('--descent', descent);
+      }
+    }
+
     // Update only the five visual layers. Inherited root variables used to
     // invalidate styles throughout the whole page on every scroll frame.
     for (const channel of ['space', 'sky', 'ground'] as const) {
       const opacity = lerp(a[channel], b[channel], channel === 'ground' ? t : atmos).toFixed(3);
       for (const layer of layers.current[channel]) {
-        if (layer.style.opacity !== opacity) layer.style.opacity = opacity;
+        const alpha = channel==='sky' && layer.classList.contains('cloudfield') && lo.id==='zone-space' && hi.id==='zone-sky'
+          ? String(Math.min(1,t*2.5)) : opacity;
+        if (layer.style.opacity !== alpha) layer.style.opacity = alpha;
       }
     }
 
@@ -163,6 +174,7 @@ export default function AltitudeProvider({ children }: { children: ReactNode }) 
     if (!el) return 0;
     const rect = el.getBoundingClientRect();
     const top = rect.top + window.scrollY;
+    if (id === 'zone-space') return top + rect.height - 2.45 * vhRef.current;
     return top + rect.height / 2 - vhRef.current / 2;
   }
 
