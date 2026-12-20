@@ -1833,7 +1833,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 }
 
 /* Clock colours stay light behind the ink and deepen towards the zenith. */
-[data-light=night] .sky-hero :is(.sky-corner,.sky-corner-k,.sky-edge.up,.sky-corner-arrow) {color:white;text-shadow:0 1px 5px #19376488}
 [data-light=night] .sky-bank:is(.sky-bank--tl,.sky-bank--tr) {opacity:.32}
 .sky-cloud-bank {translate:0 var(--drift,0px)}
 .sky-portrait {translate:0 calc(var(--drift,0px) * -.55)}
@@ -2017,7 +2016,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
  background:url(/journey/stars.svg),url(/journey/stars.svg) 126px 43px/630px auto;
 }
 [data-light=night] .sky-hero .sky-eyebrow {color:#061533;text-shadow:0 0 8px #fff}
-[data-light=night] .sky-hero .sky-corner {text-shadow:0 1px 4px #051233,0 0 10px #051233}
 .story-rail {
   position:relative;
   --origin:72lvh;
@@ -2369,7 +2367,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 
 
 @media(min-width:700px) and (orientation:portrait){
-  .story-rail {--step:44vw;--origin:64lvh;height:calc(152lvh + 8.25*var(--step))}
+  .story-rail {--step:60vw;--origin:64lvh;height:calc(152lvh + 8.25*var(--step))}
   .rocket {width:10vw}
   .story-note {font-size:2.22vw}
   .story-timeline {display:none}
@@ -2423,4 +2421,85 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 @media(prefers-reduced-motion:no-preference){
   .story-sticker[data-pasted]>.paper {transition:scale .24s ease-out}
   .story-sticker[data-pasted]>.paper:has(.photo-hit:hover) {scale:1.045}
+}
+
+
+/* Home layout and navigation labels */
+.sky-hero {
+  --hero-edge-top: clamp(4rem, 10svh, 7rem);
+  padding-block: clamp(5rem, 13svh, 8rem) clamp(7rem, 24svh, 14rem);
+}
+#zone-sky :is(.sky-corner, .sky-corner-k, .sky-corner-arrow, .sky-edge.up, .sky-edge.up .fc-arrow, .sky-edge.up .fc-dest) {
+  color: #000;
+  text-shadow: none;
+}
+.sky-hero .sky-edge.up { top: var(--hero-edge-top); }
+.sky-hero .sky-tail { color: #5a6d84; }
+.sky-hero .sky-portrait {
+  width: min(74vw, 116svh, 80rem);
+  bottom: clamp(2rem, 8svh, 6rem);
+  right: 1vw;
+}
+@media (max-width: 900px) {
+  .sky-hero {
+    padding-block: clamp(5rem, 12svh, 8rem) clamp(8rem, 25svh, 14rem);
+  }
+  .sky-hero .sky-portrait {
+    width: min(90vw, 100svh);
+    bottom: clamp(5.5rem, 14svh, 9rem);
+    right: -1vw;
+  }
+}
+@media (max-width: 540px) {
+  .sky-hero {
+    --hero-edge-top: clamp(4rem, 10svh, 6rem);
+    padding-inline: clamp(1.25rem, 7vw, 2rem);
+    padding-block: clamp(7rem, 18svh, 10rem) clamp(12rem, 40svh, 22rem);
+  }
+  .sky-hero .sky-portrait {
+    width: min(105vw, 65svh);
+    bottom: clamp(6.5rem, 14svh, 9rem);
+    right: -2vw;
+  }
+}
+@media (max-height: 600px) and (min-width: 541px) {
+  .sky-hero { padding-block: 5rem 6rem; }
+  .sky-hero .sky-edge.up { top: 3.25rem; }
+  .sky-hero .sky-portrait { bottom: 4rem; }
+}
+.story-chapter .paper figcaption {
+  font-size: clamp(11px, 8.5cqw, 18px);
+  line-height: 1.25;
+  margin-top: .25em;
+}
+
+/* The first chapter leaves the right-hand launch lane clear. */
+@media (min-width: 700px) {
+  .story-chapter[data-chapter="0"] .story-note { text-align: center; }
+  .story-chapter[data-chapter="0"] .chapter { margin-bottom: .6em; }
+  .story-chapter[data-chapter="0"] .story-sticker { bottom: calc(var(--origin) + var(--dy) * var(--print-unit)); }
+  [data-orbit=satellite] { left: 44%; --at: .91; }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  .story-chapter :is([data-file="daily-news.jpg"], [data-file="virgio-desk.jpg"]) { width: 22vw; }
+  .story-chapter[data-chapter="0"] .story-sticker {
+    bottom: calc(var(--origin) + var(--dy) * 1.34vw);
+    width: calc(var(--w) * 1.22vw);
+  }
+  .story-chapter[data-chapter="0"] .story-note { width: 23vw; }
+  .story-chapter:not([data-chapter="0"]) .paper figcaption { font-size: clamp(12px, 8cqw, 16px); }
+  .story-chapter .chapter { font-size: 1.7vw; }
+  .sky-hero .sky-fold { translate: 0 -4svh; }
+  .sky-hero .sky-portrait { width: 92vw; right: -2vw; bottom: 13svh; }
+  .sky-hero .sky-statement { font-size: 6.25vw; }
+  .sky-hero .sky-line { white-space: normal; }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .story-note { max-width: 22vw; }
+  .story-chapter[data-chapter="6"] [data-file="discussion.webp"] { left: 76%; }
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  .story-rail { height: calc(135lvh + 8.8 * var(--step)); }
+  [data-orbit=satellite] { left: 70%; --at: .33; width: 21vw; }
+  .story-chapter[data-chapter="0"] .paper figcaption { font-size: clamp(10px, 8cqw, 14px); }
 }

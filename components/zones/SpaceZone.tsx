@@ -75,6 +75,7 @@ type Print = {
   phone: Offset;
   tilt: number;
   caption: string;
+  stack?: 'college' | 'designathon';
   front?: boolean;
   href?: string;
   story?: string;
@@ -100,25 +101,25 @@ const memories: Memory[] = [
     chapter: 'VIT Vellore', logo: 'vit.webp',
     detail: 'I was studying Information Technology at VIT Vellore when a designathon got me curious about design.',
     text: 'I was studying IT at VIT Vellore when a designathon pulled me towards design.',
-    desktop: [56, 0, 26], phone: [50, 0, 74],
+    desktop: [37, 0, 22], phone: [50, 0, 74],
     prints: [
-      { caption: 'That’s me', file: 'portrait.jpg', alt: 'Sameer Kapil', desktop: [-25, 2, 15], phone: [25, 88, 33], tilt: 5 },
-      { caption: 'Saptarshi’s design talk', file: 'design-talk.webp', alt: 'Saptarshi giving a talk on design at VIT; I am in the orange shirt', desktop: [-2, 15, 19], phone: [-16, 110, 44], tilt: -3 },
-      { caption: 'Working hard at the designathon', file: 'designathon-work.webp', alt: 'Me at my laptop during the designathon', desktop: [-2, -15, 15], phone: [-14, 40, 38], tilt: 4 },
-      { caption: 'Palette', file: 'designathon-palette.gif', alt: 'Palette, my project from the designathon', desktop: [-42, -3, 10], phone: [24, 44, 26], tilt: -5 },
-      { caption: 'Hall', file: 'vit-auditorium.webp', alt: 'Selfie with a friend in the VIT auditorium', desktop: [-44, 16, 9], phone: [-35, 165, 19], tilt: -6 },
-      { caption: 'Class', file: 'vit-class.webp', alt: 'Selfie with a friend in a VIT classroom', desktop: [-27, 20, 9], phone: [-12, 168, 19], tilt: 5 },
-      { caption: 'Squad', file: 'vit-squad.webp', alt: 'Selfie with two friends in a VIT classroom', desktop: [-40, 30, 9], phone: [12, 164, 19], tilt: 4 },
-      { caption: 'Lab day', file: 'vit-lab.webp', alt: 'Selfie with a friend in a VIT lab, both with sunglasses filters', desktop: [-15, 33, 9], phone: [35, 167, 19], tilt: -4 },
+      { caption: 'That’s me', file: 'portrait.jpg', alt: 'Sameer Kapil', desktop: [0, 18, 15], phone: [0, 43, 32], tilt: 3 },
+      { caption: 'Hall', file: 'vit-auditorium.webp', alt: 'Selfie with a friend in the VIT auditorium', stack: 'college', desktop: [-22, -10, 11.4], phone: [-27, 79, 25], tilt: -5 },
+      { caption: 'Class', file: 'vit-class.webp', alt: 'Selfie with a friend in a VIT classroom', stack: 'college', desktop: [-20, 4, 11.4], phone: [-23, 110, 25], tilt: 5 },
+      { caption: 'Lab day', file: 'vit-lab.webp', alt: 'Selfie with a friend in a VIT lab, both with sunglasses filters', stack: 'college', desktop: [-22, 18, 11.4], phone: [-27, 141, 25], tilt: -5 },
+      { caption: 'Squad', file: 'vit-squad.webp', alt: 'Selfie with two friends in a VIT classroom', stack: 'college', desktop: [-20, 31, 13], phone: [-23, 170, 30], tilt: 4 },
+      { caption: 'Palette', file: 'designathon-palette.gif', alt: 'Palette, my project from the designathon', stack: 'designathon', desktop: [21, -7, 13], phone: [14, 85, 31], tilt: 5 },
+      { caption: 'Working hard at the designathon', file: 'designathon-work.webp', alt: 'Me at my laptop during the designathon', stack: 'designathon', desktop: [23, 8, 16], phone: [17, 119, 34], tilt: -4 },
+      { caption: 'Saptarshi’s design talk', file: 'design-talk.webp', alt: 'Saptarshi giving a talk on design at VIT; I am in the orange shirt', stack: 'designathon', desktop: [21.5, 23, 17], phone: [13, 153, 36], tilt: 4 },
     ],
   },
   {
     chapter: 'Vinnovate IT', logo: 'vinnovate.svg',
     text: 'I joined Vinnovate IT, a student club, and made poster after poster until I became its UI/UX Head.',
-    desktop: [52, 1.32, 25], phone: [50, 1.33, 74],
-    toys: [{ kind: 'controller', label: 'Video games', desktop: [-11, 17, 10], phone: [24, 96, 30], tilt: 9 }],
+    desktop: [51, 1.32, 25], phone: [50, 1.33, 74],
+    toys: [{ kind: 'controller', label: 'Video games', desktop: [-7, 17, 9], phone: [24, 96, 30], tilt: 9 }],
     prints: [
-      { caption: 'User research', file: 'daily-news.jpg', alt: 'Me conducting very serious user research', desktop: [-25, 14, 13], phone: [-14, 54, 40], tilt: -7,
+      { caption: 'User research', file: 'daily-news.jpg', alt: 'Me conducting very serious user research', desktop: [-27, 4, 17], phone: [-14, 60, 44], tilt: -6,
         story: 'Sample size of one. I interviewed myself and, surprisingly, we agreed on everything.' },
     ],
     extras: [
@@ -129,7 +130,7 @@ const memories: Memory[] = [
     chapter: 'My sketchbook',
     text: 'I learned to sketch while preparing for CEED. In 2024, I took the exam and finished my BTech. I didn’t get into MDes.',
     desktop: [30, 2.27, 27], phone: [50, 2.31, 74],
-    book: { desktop: [23, 2, 22], phone: [-6, 63, 53] },
+    book: { desktop: [24, 2, 20], phone: [-6, 63, 53] },
     prints: [],
   },
   {
@@ -137,17 +138,17 @@ const memories: Memory[] = [
     text: 'I joined NextLeap’s Product Design Fellowship and graduated as a Top Fellow. Later, they invited me on their podcast to share how I landed my first design job.',
     desktop: [69, 3.25, 29], phone: [50, 3.29, 78],
     link: { href: 'https://www.youtube.com/watch?v=RpjpdOSCeds', label: 'Watch the podcast ↗' },
-    podcast: { desktop: [-26, 2, 24], phone: [5, 100, 41] },
+    podcast: { desktop: [-28, 2, 23], phone: [10, 94, 53] },
     prints: [
-      { caption: 'Top Fellow', file: 'fellow.webp', alt: 'NextLeap Top Fellow', desktop: [-47, 0, 15], phone: [-25, 55, 28], tilt: -6 },
+      { caption: 'Top Fellow', file: 'fellow.webp', alt: 'NextLeap Top Fellow', desktop: [-47, -4, 16], phone: [-20, 54, 34], tilt: -5 },
     ],
   },
   {
     chapter: 'VIRGIO', logo: 'virgio.svg',
     text: 'I started at VIRGIO as a design intern. My first project went viral.',
-    desktop: [36, 4.21, 24], phone: [50, 4.27, 74],
+    desktop: [35, 4.21, 24], phone: [50, 4.27, 74],
     prints: [
-      { caption: 'First days at VIRGIO', file: 'virgio-desk.jpg', front: true, alt: 'At my desk when I joined VIRGIO', desktop: [27, 1, 16], phone: [12, 52, 40], tilt: -6,
+      { caption: 'First days at VIRGIO', file: 'virgio-desk.jpg', front: true, alt: 'At my desk when I joined VIRGIO', desktop: [34, 1, 18], phone: [1, 61, 50], tilt: -5,
         story: 'For my first project, I designed a little receipt that showed shoppers what went into the price of a garment.' },
     ],
     extras: [{ src: '/journey/lift.jpg', title: 'In the lift' }],
@@ -158,20 +159,20 @@ const memories: Memory[] = [
     detail: 'I designed a receipt that showed where every rupee went. Fair Pricing won Silver at DIGIES for Best E-commerce Design.',
     desktop: [72, 5.21, 25], phone: [50, 5.25, 74],
     prints: [
-      { caption: '551.9K views', file: '/work/fair-pricing/viral-tweet.jpg', alt: 'The shopper’s post', desktop: [-52, -1, 22], phone: [18, 54, 46], tilt: -5, front: true,
+      { caption: '551.9K views', file: '/work/fair-pricing/viral-tweet.jpg', alt: 'The shopper’s post', desktop: [-51, 4, 19], phone: [16, 51, 42], tilt: -4, front: true,
         story: '“Love this. Makes me trust the brand more.” A shopper posted our price breakdown alongside the garment. Their post reached 551,900 views.' },
-      { caption: 'We won Silver!', file: '/work/fair-pricing/award-digies.jpg', alt: 'The Silver DIGIES trophy', href: LINKEDIN_POSTS[0].url, desktop: [-27, -15, 19], phone: [-14, 104, 44], tilt: 7 },
+      { caption: 'We won Silver!', file: '/work/fair-pricing/award-digies.jpg', alt: 'The Silver DIGIES trophy', href: LINKEDIN_POSTS[0].url, desktop: [-33, -3, 16], phone: [-15, 95, 40], tilt: 5 },
     ],
   },
   {
     chapter: 'Hackathon',
     detail: 'I was nervous about entering. Mum encouraged me to give it a shot. My team built an AI stylist and we won.',
     text: 'I was nervous about VIRGIO’s hackathon. Mum told me to give it a shot. My team built an AI stylist and won.',
-    desktop: [26, 6.23, 25], phone: [50, 6.27, 74],
+    desktop: [23, 6.23, 25], phone: [50, 6.27, 74],
     toys: [{ kind: 'football', label: 'Football', desktop: [12, -13, 9], phone: [26, 100, 22], tilt: 0 }],
     prints: [
-      { caption: 'Hackathon day!', file: 'hackathon.webp', front: true, alt: 'Our winning project at the VIRGIO hackathon', href: 'https://www.linkedin.com/feed/update/urn:li:activity:7353036059775029248/', desktop: [28, 3, 16], phone: [-10, 56, 38], tilt: -5 },
-      { caption: 'Hackathon crew', file: 'discussion.webp', alt: 'Talking with the team at the VIRGIO hackathon', desktop: [49, 13, 15], phone: [20, 100, 36], tilt: 6 },
+      { caption: 'Hackathon day!', file: 'hackathon.webp', front: true, alt: 'Our winning project at the VIRGIO hackathon', href: 'https://www.linkedin.com/feed/update/urn:li:activity:7353036059775029248/', desktop: [40, 4, 16], phone: [-17, 57, 40], tilt: -5 },
+      { caption: 'Hackathon crew', file: 'discussion.webp', alt: 'Talking with the team at the VIRGIO hackathon', desktop: [54, -2, 15], phone: [15, 99, 37], tilt: 5 },
     ],
   },
   {
@@ -179,7 +180,7 @@ const memories: Memory[] = [
     text: 'Today I’m a product designer at VIRGIO, where I received the High Ownership Award.',
     desktop: [67, 7.25, 27], phone: [50, 7.27, 74],
     prints: [
-      { caption: 'High Ownership', file: '/assets/linkedin/7389905231989485568.webp', alt: 'My High Ownership Award at VIRGIO', desktop: [-38, 0, 26], phone: [-8, 58, 62], tilt: -6,
+      { caption: 'High Ownership', file: '/assets/linkedin/7389905231989485568.webp', alt: 'My High Ownership Award at VIRGIO', desktop: [-40, 1, 25], phone: [-5, 61, 60], tilt: -4,
         story: 'I received VIRGIO’s High Ownership Award.', href: LINKEDIN_POSTS[3].url },
     ],
   },
@@ -188,11 +189,11 @@ const memories: Memory[] = [
     extras: [{ src: '/journey/session.webp', title: 'Sharing ideas at a design session' }],
     text: 'In Bengaluru, I found my people at design meetups like Designare. In October 2025, my lettering made Fontober’s top 21.',
     desktop: [73, 8.25, 24], phone: [50, 8.29, 74],
-    toys: [{ kind: 'shuttlecock', label: 'Badminton', desktop: [-12, 12, 8], phone: [-28, 4, 16], tilt: -22, front: true }],
+    toys: [{ kind: 'shuttlecock', label: 'Badminton', desktop: [-12, 13, 8], phone: [-32, 13, 13], tilt: -22, front: true }],
     prints: [
-      { caption: 'Top 21!', file: 'fontober.webp', alt: 'My lettering made the top 21 at Fontober', desktop: [-50, 8, 17], phone: [21, 54, 40], tilt: 6 },
-      { caption: 'Designare', file: 'designare.jpg', alt: 'With a fellow designer at Designare in Bengaluru', desktop: [-30, 7, 18], phone: [-20, 48, 46], tilt: -5 },
-      { caption: 'At Myntra', file: 'myntra.webp', alt: 'Myntra design conference', desktop: [-48, -7, 15], phone: [-21, 94, 39], tilt: 8, front: true },
+      { caption: 'Top 21!', file: 'fontober.webp', alt: 'My lettering made the top 21 at Fontober', desktop: [-55, 7, 18], phone: [16, 44, 38], tilt: -5 },
+      { caption: 'Designare', file: 'designare.jpg', alt: 'With a fellow designer at Designare in Bengaluru', desktop: [-35, 1, 19], phone: [-23, 55, 38], tilt: 4 },
+      { caption: 'At Myntra', file: 'myntra.webp', alt: 'Myntra design conference', desktop: [-55, -8, 17], phone: [4, 86, 38], tilt: 4, front: true },
     ],
   },
 ];
@@ -261,7 +262,7 @@ function Scrapbook({ openBook, open }: { openBook: () => void; open: OpenExhibit
       {front && <p className="story-note" style={anchor({
         ...memory,
         // Give the shuttle an uninterrupted corridor between prints and copy.
-        desktop: memory.desktop[0] > 60 ? [memory.chapter==='NextLeap'?76:74, memory.desktop[1], 24] : memory.desktop,
+        desktop: memory.desktop[0] > 60 ? [memory.chapter==='NextLeap'?74:72, memory.desktop[1], 24] : memory.desktop,
         phone: [47, memory.phone[1], 69],
       })}>
         <span className="chapter">{String(memories.indexOf(memory)+1).padStart(2,'0')} &nbsp; / &nbsp; {memory.logo
@@ -276,7 +277,15 @@ function Scrapbook({ openBook, open }: { openBook: () => void; open: OpenExhibit
         <div className="story-sticker" data-file={print.file} key={print.file} style={offset(memory, print, print.tilt)}>
           <figure className="paper">
             <button className="photo-hit" aria-label={'View '+print.caption}
-              onClick={()=>open(memory.prints.map(image=>({src:source(image.file),title:image.caption,story:image.story,href:image.href})),memory.prints.indexOf(print))}/>
+              onClick={() => {
+                // Stacks are painted back to front. Browse from the cover inward.
+                const photos = print.stack
+                  ? memory.prints.filter(photo => photo.stack === print.stack).reverse()
+                  : memory.prints;
+                open(photos.map(image => ({
+                  src: source(image.file), title: image.caption, story: image.story, href: image.href,
+                })), photos.indexOf(print));
+              }}/>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img draggable={false} src={source(print.file)} alt={print.alt} loading="lazy" decoding="async" />
             <figcaption>{print.caption}</figcaption>
@@ -293,7 +302,7 @@ function Scrapbook({ openBook, open }: { openBook: () => void; open: OpenExhibit
             <CanvasModel name="book"/><BookCover/>
           </button>
         </div>
-        <div className="story-sticker story-toy" style={offset(memory,{desktop:[39,1,13],phone:[26,62,32]},-17)}>
+        <div className="story-sticker story-toy" style={offset(memory,{desktop:[35,1,10],phone:[26,62,32]},-17)}>
           <button data-float="pencil" data-model="pencil" aria-label="Spin the pencil">
             <CanvasModel name="pencil"/><span aria-hidden>✎</span>
           </button>
@@ -315,7 +324,7 @@ function Scrapbook({ openBook, open }: { openBook: () => void; open: OpenExhibit
     <div className="story-flight" aria-hidden><div className="rocket"><i/><i/><i/></div></div>
     <div className="scrapbook scrapbook--near">
       {/* A quiet way in, below the first chapter. */}
-      <header className="story-title" style={anchor({desktop:[27,-.6,30],phone:[50,-.42,74]})}>
+      <header className="story-title" style={anchor({desktop:[40,-.68,33],phone:[50,-.42,74]})}>
         <h2>My story so far</h2>
         <p>A few moments that got me into design.</p>
       </header>
@@ -356,6 +365,7 @@ export default function SpaceZone() {
     const portal = apex.querySelector<HTMLButtonElement>('.bh-caution')!;
     const stops = timeline.querySelectorAll('button');
     let altitudes: number[] = [];
+    let chapterTops: number[] = [];
     let last = -1;
     const clouds = document.querySelector<HTMLElement>('.sky-cloud-bank');
     const field = document.querySelector<HTMLElement>('.cloudfield');
@@ -397,8 +407,13 @@ export default function SpaceZone() {
       const lastNote = notes.length - 1;
       step = (parseFloat(getComputedStyle(notes[lastNote]).bottom) - origin) / memories[lastNote][layout][1];
       altitudes = notes.map(note => length - note.offsetTop - note.offsetHeight/2);
+      chapterTops = [...altitudes];
       for (const print of prints) {
         print.altitude = length - print.node.offsetTop;
+        const index = Number(print.node.parentElement?.dataset.chapter);
+        if (portrait || index === 0) {
+          chapterTops[index] = Math.max(chapterTops[index], print.altitude);
+        }
         print.width = print.node.offsetWidth;
         print.side = print.node.offsetLeft < width/2 ? -1 : 1;
       }
@@ -575,7 +590,10 @@ export default function SpaceZone() {
       css.setProperty('--haze-y',(scenery*520+capture*160)+'px');
       // One chapter in focus at a time: the rest of the scrapbook recedes.
       chapters.forEach((wrappers,i) => {
-        const off = Math.abs(bottom-altitudes[i]-height*.5)/height;
+        // Keep tall collections in focus while scrolling from the note to the last photo.
+        const center = bottom - height * .5;
+        const focusPoint = Math.min(chapterTops[i], Math.max(altitudes[i], center));
+        const off = Math.abs(center - focusPoint) / height;
         const focus = (.42+.58*(1-smooth((off-.3)/.38))).toFixed(3);
         for (const wrapper of wrappers) if (wrapper.style.opacity!==focus) wrapper.style.opacity=focus;
       });
@@ -680,7 +698,9 @@ export default function SpaceZone() {
           <nav className="story-timeline" aria-label="Story chapters">
             {memories.map(({chapter},i) => <button key={chapter} aria-label={chapter} onClick={()=>{
               const rect=rail.current!.querySelectorAll('.story-note')[i].getBoundingClientRect();
-              scrollToPosition(window.scrollY+rect.top+rect.height/2-innerHeight*.5);
+              const spread = i === 0 ? rail.current!.querySelector<HTMLElement>('[data-file="portrait.jpg"]') : null;
+              const lift = spread ? Math.min(innerHeight * .32, spread.offsetWidth * (innerWidth < 700 ? 1.8 : .7)) : 0;
+              scrollToPosition(window.scrollY+rect.top+rect.height/2-innerHeight*.5-lift);
             }}><span>{chapter}</span></button>)}
           </nav>
         </div>
