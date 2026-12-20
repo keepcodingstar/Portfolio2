@@ -286,6 +286,7 @@ export const BlackHoleLaser = ({
     dprRef.current = Math.min(dpr ?? (window.devicePixelRatio || 1), 1.75);
     renderer.setPixelRatio(dprRef.current);
     renderer.setClearColor(0x000000, 0);
+    renderer.debug.checkShaderErrors = false; // the log read stalls the GPU
     const canvas = renderer.domElement;
     canvas.style.width = '100%';
     canvas.style.height = '100%';

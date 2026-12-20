@@ -176,6 +176,7 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   if (signal.aborted) return;
 
   const renderer = new WebGLRenderer({ alpha: true, antialias: true });
+  renderer.debug.checkShaderErrors = false;
   renderer.setSize(360, 480, false);
   const scene = new Scene();
   const camera = new OrthographicCamera(-30,30,32,-48,.1,150);

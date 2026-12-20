@@ -38,7 +38,7 @@ export default function SmoothScroll() {
       activeScroll = { instance, pathname };
       const tick = (seconds: number) => instance.raf(seconds * 1000);
       instance.on('scroll', ScrollTrigger.update);
-      gsap.ticker.add(tick);
+      gsap.ticker.add(tick, false, true); // first, so later ticker work sees this frame's scroll
 
       // The intro and modal viewers own the document's scroll lock.
       const syncLock = () => {

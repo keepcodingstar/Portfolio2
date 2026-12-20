@@ -3,7 +3,7 @@ import {
   BoxGeometry, BufferGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Group,
   HemisphereLight, LatheGeometry, Mesh, MeshPhongMaterial, OrthographicCamera, Scene,
   SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer, CanvasTexture, SRGBColorSpace,
-  Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry,
+  Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, Box3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -261,6 +261,7 @@ export type ModelName=keyof typeof builders;
 // can move, take focus, or be thrown without a viewport-size render pass.
 export function makeStudio(){
   const renderer=new WebGLRenderer({alpha:true,antialias:true});
+  renderer.debug.checkShaderErrors=false;
   renderer.setSize(352,352,false);
   const scene=new Scene(), camera=new OrthographicCamera(-1.14,1.14,1.14,-1.14,.1,20);
   camera.position.z=5;
@@ -275,7 +276,18 @@ export function makeStudio(){
   return {
     draw(kind:ModelName,ctx:CanvasRenderingContext2D,pitch:number,yaw:number,roll:number){
       let model=models.get(kind);
-      if(!model){model=builders[kind]();models.set(kind,model);}
+      if(!model){
+        model=builders[kind]();
+        // Fit every model inside the camera at any rotation: its bounding
+        // sphere (around the pivot) must stay within the frame.
+        const box=new Box3().setFromObject(model);
+        const corners=[box.min,box.max].flatMap(a=>[box.min,box.max].flatMap(b=>[box.min,box.max]
+          .map(c=>new Vector3(a.x,b.y,c.z).length())));
+        const reach=Math.max(...corners);
+        const fit=Math.min(1,1.08/Math.max(.001,reach));
+        if(fit<1) model.scale.multiplyScalar(fit);
+        models.set(kind,model);
+      }
       pivot.add(model);
       pivot.rotation.set(pitch,yaw,roll,'ZXY');
       renderer.render(scene,camera);

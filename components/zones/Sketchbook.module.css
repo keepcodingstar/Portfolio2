@@ -72,8 +72,20 @@
   transition:transform .48s cubic-bezier(.48,.05,.22,1);
 }
 .sheet[data-turned=true] {transform:rotateX(165deg)}
-.photo {position:absolute;inset:5.5% 1% 1%;container-type:size;display:flex;align-items:center;justify-content:center}
-.photo img {width:100%;height:100%;object-fit:contain;flex:none;pointer-events:none}
+.photo {position:absolute;inset:5.5% 1% 1%;container-type:size;display:flex;align-items:center;justify-content:center;background:#faf8f0}
+/* The photos are phone shots of paper. Lift the grey paper to white, multiply
+   it into the page and feather the photo edges, so the graphite reads as
+   drawn straight onto this sketchbook. */
+.photo img {width:100%;height:100%;object-fit:contain;flex:none;pointer-events:none;
+  mix-blend-mode:multiply;filter:brightness(1.24) contrast(1.35) saturate(.9);
+  --edge:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(transparent,#000 9%,#000 91%,transparent);
+  mask-image:var(--edge);mask-composite:intersect;
+  -webkit-mask-image:var(--edge);-webkit-mask-composite:source-in}
+/* Paper grain and the shadow of the binding, over the drawing. */
+.sheet::after {content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#3b2a1424,transparent 7%),
+    url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27180%27 height=%27180%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.85%27 numOctaves=%272%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .33 0 0 0 .5 0%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/%3E%3C/svg%3E");
+  mix-blend-mode:multiply;opacity:.55}
 .photo img[data-sideways=true] {width:100cqh;height:100cqw;max-width:none;max-height:none}
 .coverOpen {pointer-events:none;z-index:20;animation:liftCover .62s cubic-bezier(.4,0,.2,1) forwards}
 .coverOpen .cover::before {display:none}

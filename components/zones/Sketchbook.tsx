@@ -4,18 +4,21 @@ import { useEffect, useRef, useState } from 'react';
 import styles from './Sketchbook.module.css';
 
 // Keep the camera originals intact. A few were photographed sideways.
+// The last value trims the desk and edges out of each photo (top right
+// bottom left), so only the paper lands on the page. Upright photos crop
+// their own pixels; sideways ones clip their rotated box (% of that box).
 const sketches = [
-  ['glasses', 'A few lines and a pair of glasses', 0],
-  ['expressions', 'Trying different expressions', 0],
-  ['pockets', 'Hands in pockets', 90],
-  ['headband', 'The headband', 0],
-  ['sunflowers', 'Sunflowers in my notebook', 0],
-  ['eyes', 'Getting the eyes right', -90],
-  ['flame', 'A study in profile', 0],
-  ['team', 'Four teammates', -90],
-  ['motion', 'Working out a pose', 90],
-  ['hood', 'The sweep of a blade', 0],
-  ['lightning', 'Lightning in pencil', 0],
+  ['glasses', 'A few lines and a pair of glasses', 0, '0 4% 4% 3%'],
+  ['expressions', 'Trying different expressions', 0, '0 3% 0 0'],
+  ['pockets', 'Hands in pockets', 90, '0'],
+  ['headband', 'The headband', 0, '0 10% 0 14%'],
+  ['sunflowers', 'Sunflowers in my notebook', 0, '0 0 23% 0'],
+  ['eyes', 'Getting the eyes right', -90, '0 30% 0 0'],
+  ['flame', 'A study in profile', 0, '3% 0 3% 6%'],
+  ['team', 'Four teammates', -90, '0 24% 0 0'],
+  ['motion', 'Working out a pose', 90, '0'],
+  ['hood', 'The sweep of a blade', 0, '6% 8% 3% 5%'],
+  ['lightning', 'Lightning in pencil', 0, '7% 0 0 0'],
 ] as const;
 
 export function BookCover() {
@@ -70,13 +73,14 @@ export default function Sketchbook({ close }: { close: () => void }) {
         if (Math.abs(swipe) > 24) move(swipe < 0 ? 1 : -1);
         else move(e.clientX < rect.left + rect.width * .5 ? -1 : 1);
       }}>
-      {sketches.map(([name, caption, rotation], i) => (
+      {sketches.map(([name, caption, rotation, trim], i) => (
         <figure key={name} className={styles.sheet} data-turned={i < page}
           aria-hidden={page !== i} style={{zIndex: sketches.length - i}}>
           <div className={styles.photo}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img draggable={false} alt={caption} src={'/journey/sketchbook/'+name+'.jpg'}
-              data-sideways={!!rotation} style={{rotate: rotation+'deg'}} />
+              data-sideways={!!rotation}
+              style={{rotate: rotation+'deg', [rotation ? 'clipPath' : 'objectViewBox']: 'inset('+trim+')'} as React.CSSProperties} />
           </div>
         </figure>
       ))}

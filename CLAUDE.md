@@ -62,3 +62,13 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
 - Chapters are separate moments, not a cause-and-effect chain. Keep dates
   right (BTech ended 2024; CEED taken 2024; Fontober top 21 was October 2025) and don't link
   unrelated events in the copy.
+- 2026-12-20: Project highlights, Side projects and Off the clock chapters removed; the
+  Off the clock 3D toys are scattered through other chapters. Loose edge photos
+  removed. Moon is static and sits on the left. The shuttle eases a short way away from a cursor that touches it and stays there (no chase, no return).
+- 2026-12-20: Performance. The black hole renders at dpr .62; the hero clouds
+  stop their render loop when no cloud is in frame; the warp and black-hole
+  code load lazily; the story paints on the GSAP ticker right after Lenis;
+  Clarity loads after the page is idle.
+- 2026-12-20: VIT chapter got four small selfie prints (vit-*.webp) in their own
+  cluster; every chapter above it moved up .35 step (waypoints, orbits, rail
+  heights and the flight test ranges moved with it).

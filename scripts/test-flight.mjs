@@ -82,7 +82,7 @@ test('the shuttle eases left after launch and keeps climbing throughout orbit', 
 test('the arc keeps depth changes over and behind the prints', () => {
   for (const [phone, ratio] of [[false,100/39], [false,100/44], [true,100/159]]) {
     const track = q => storyPass(q, phone, ratio);
-    const [start, end, behind, over] = phone ? [3.3, 10.8, 5.4, 6.4] : [1.3, 10.15, 4.92, 5.95];
+    const [start, end, behind, over] = phone ? [3.65, 11.15, 5.75, 6.75] : [1.65, 10.5, 5.27, 6.3];
     assert.equal(track(start).blend, 0);
     // Smaller while tucked behind a near print, larger while skimming over a far one.
     assert.equal(track(behind).blend, 1);

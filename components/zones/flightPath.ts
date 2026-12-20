@@ -202,8 +202,8 @@ export function orbitalTrack(altitude: number, flight: number, phone: boolean, t
 // corridor beside the copy. Photos never change the direction of travel.
 function dockX(phone:boolean) { return phone ? 86 : 52; }
 function arc(chapter:number, phone:boolean) {
-  const start = phone ? 3.3 : 1.3;
-  const span = phone ? 6.8 : 8.4;
+  const start = phone ? 3.65 : 1.65;
+  const span = phone ? 4.85 : 6.45;
   const coast = 1-clamp((chapter-start)/span);
   const rise = phone ? 0 : 1-clamp((chapter-start)/4.5);
   return {
@@ -215,15 +215,14 @@ function arc(chapter:number, phone:boolean) {
 // Depth and altitude can still follow individual prints. They never steer.
 type Waypoint = readonly [chapter: number, heave: number, scale: number];
 const wide: Waypoint[] = [
-  [1.3, 0, 1], [2.25, 0, 1], [2.79, .015, .83], [3.12, -.02, .8],
-  [3.98, -.032, 1.12], [4.92, .02, .8], [5.95, -.035, 1.14],
-  [6.9, .015, 1.06], [7.8, -.018, .83], [8.76, .008, .82],
-  [9.24, -.022, 1.1], [9.72, -.012, .83], [10.15, 0, 1],
+  [1.65, 0, 1], [2.6, 0, 1], [3.14, .015, .83], [3.47, -.02, .8],
+  [4.33, -.032, 1.12], [5.27, .02, .8], [6.3, -.035, 1.14],
+  [7.25, .015, 1.06], [8.15, -.018, .83], [8.55, 0, 1],
 ];
 const narrow: Waypoint[] = [
-  [3.3, 0, 1], [3.85, .015, .91], [4.45, -.02, 1.12],
-  [5.4, .02, .8], [6.4, -.026, 1.14], [7.45, .02, 1.07],
-  [8.45, -.02, .82], [9.4, .022, 1.1], [10.45, -.012, .8], [10.8, 0, 1],
+  [3.65, 0, 1], [4.2, .015, .91], [4.8, -.02, 1.12],
+  [5.75, .02, .8], [6.75, -.026, 1.14], [7.8, .02, 1.07],
+  [8.8, -.02, .82], [9.2, 0, 1],
 ];
 
 // Cubic Hermite interpolation with a shared tangent at each waypoint. Flatten

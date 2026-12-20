@@ -132,6 +132,15 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
   // scene graph exists) so they keep rendering just outside the frame and drift
   // away smoothly. Handful of clouds → the always-render cost is negligible.
   const culledOff = useRef(false);
+  const setFrameloop = useThree((state) => state.setFrameloop);
+  // Far from the sky (deep in the story or the footer) no cloud is in frame.
+  // Stop the full-screen render loop there; any scroll wakes it again.
+  useEffect(() => {
+    const wake = () => setFrameloop('always');
+    window.addEventListener('scroll', wake, { passive: true });
+    window.addEventListener('resize', wake);
+    return () => { window.removeEventListener('scroll', wake); window.removeEventListener('resize', wake); };
+  }, [setFrameloop]);
 
   // px→world conversion uses the CANVAS height, not window.innerHeight: the
   // canvas is what the camera actually sees, and (fixed at 100lvh) it holds
@@ -188,6 +197,7 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
     // in a parent layout effect before its scroll event has been dispatched.
     const p = (window.scrollY + viewH / 2 - skyMid.current) * (VIEW_WORLD_H / viewH);
     g.position.y = p * BANK_PARALLAX;
+    g.visible = Math.abs(g.position.y) < VIEW_WORLD_H * 1.6;
     if (high.current) {
       const climb = Math.max(0,-p/VIEW_WORLD_H);
       high.current.visible=climb>0 && climb<3.6;
@@ -246,6 +256,8 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
     state.camera.updateWorldMatrix(true, false);
 
     positioned.current = true;
+    const settled = !intro || !animate || (introStart.current !== null && t - introStart.current > PART_DURATION + 1);
+    if (settled && !g.visible && !high.current?.visible && !workGroup.current?.visible) setFrameloop('never');
   }, -1);
 
   return (

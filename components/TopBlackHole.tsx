@@ -1,6 +1,9 @@
 'use client';
 
-import BlackHoleLaser from '@/components/BlackHoleLaser';
+import dynamic from 'next/dynamic';
+
+// three.js and the shader load only when the reader nears the apex.
+const BlackHoleLaser = dynamic(() => import('@/components/BlackHoleLaser'), { ssr: false });
 
 export default function TopBlackHole({near,enter}:{near:boolean;enter:()=>void}) {
   return (
@@ -17,7 +20,7 @@ export default function TopBlackHole({near,enter}:{near:boolean;enter:()=>void})
           wispIntensity={10.5}
           flowSpeed={0.22}
           fogIntensity={2.4}
-          zoom={1.32} dpr={.9} lensStars
+          zoom={1.32} dpr={.62} lensStars
         />}
       </div>
 
@@ -47,7 +50,7 @@ export default function TopBlackHole({near,enter}:{near:boolean;enter:()=>void})
         type="button"
         className="bh-caution"
         onClick={enter}
-        aria-label="Caution — enter the design engineering corridor through the black hole"
+        aria-label="Caution: the black hole"
       >
         <span className="bh-tape bh-tape--a" aria-hidden>
           <span className="bh-tape__text">

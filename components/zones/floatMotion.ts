@@ -157,7 +157,8 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
       const u=moving?clamp((now-pressed)/1200,0,1):1;
       const pulse=Math.sin(Math.PI*u);
       const paper=name==='snapshot';
-      const amplitude=displaced ? 5 : rail ? Math.min(innerWidth*.018,30) : paper ? 2.4 : 8;
+      const still=name==='moon' && !displaced;
+      const amplitude=still ? 0 : displaced ? 5 : rail ? Math.min(innerWidth*.018,30) : paper ? 2.4 : 8;
       const drift=moving && pointer===undefined ? amplitude*clamp((now-released)/700,0,1) : 0;
       const pace=.29+(index%7)*.041;
       const idleX=drift*Math.cos(t*pace+phase);
@@ -183,11 +184,11 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
       const lift=kick?4*u*(1-u)*90:smash?pulse*104:pulse*14;
       const dx=rumble?Math.sin(96*u)*pulse*6:smash?pulse*48:kick?pulse*22:0;
       lastX=x+idleX+dx;lastY=y+idleY-lift;
-      const roll=(moving?Math.sin(t*.59+phase)*(paper?.008:.049):0)+spin;
+      const roll=(moving&&!still?Math.sin(t*.59+phase)*(paper?.008:.049):0)+spin;
       node.style.transform='translate3d('+lastX+'px,'+lastY+'px,0) rotate('+roll+'rad) scale('+
         (1+(pointer!==undefined?.055:hovering?.035:0)+pulse*.13)+')';
       if(!kind||!ctx||!studio)return;
-      if(moving && now-lastDraw<(u<1||pointer!==undefined?16:40))return;
+      if(moving && now-lastDraw<(u<1||pointer!==undefined?16:84))return;
       lastDraw=now;
       const idle=moving?Math.sin(t*.48+phase):0;
       const flip=1-(1-u)**2;

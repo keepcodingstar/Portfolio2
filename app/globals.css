@@ -230,16 +230,6 @@ a { color: inherit; text-decoration: none; }
   .glass--thin { background: rgba(243, 249, 254, 0.78); }
 }
 /* thick: a denser slab where there's nothing precious behind (footer) */
-.glass--thick {
-  background: linear-gradient(to bottom,
-    rgb(var(--glass-rgb) / calc(var(--glass-alpha-thick) + 0.08)),
-    rgb(var(--glass-rgb) / calc(var(--glass-alpha-thick) - 0.05)));
-  -webkit-backdrop-filter: blur(var(--glass-blur-thick)) saturate(var(--glass-sat));
-  backdrop-filter: blur(var(--glass-blur-thick)) saturate(var(--glass-sat));
-}
-@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .glass--thick { background: rgba(243, 249, 254, 0.9); }
-}
 
 /* --- refraction --------------------------------------------------------- */
 /* PERF: a url() SVG displacement backdrop-filter re-runs its whole filter graph
@@ -247,7 +237,6 @@ a { color: inherit; text-decoration: none; }
    continuously cross-fading atmosphere, so it ran every scroll frame (×several
    portholes at once). The chromatic edge wasn't worth the jank. The class is
    kept as a harmless no-op so markup needn't change; the tier blur owns the look. */
-.glass--refract { /* intentionally empty — see note above */ }
 
 /* --- light-reactive sheen + spotlight rim ------------------------------ */
 /* Pointer position arrives as --mx/--my (percent) from GlassLight; with no
@@ -579,35 +568,12 @@ body.preloading .navbar {
 }
 .panel { width: 100%; max-width: 46rem; }
 .panel.wide { max-width: var(--maxw); }
-.panel-lede {
-  margin: 1.5rem auto 0; max-width: 34rem;
-  font-size: clamp(1rem, 1.7vw, 1.18rem); line-height: 1.6; color: var(--ink-soft);
-}
 
 /* =================================================================
    SPACE ZONE — the creative side, as a hand-made SCRAPBOOK
    DARK-INK CONTEXT: warm grey paper, dark ink, one red marker accent.
    The band-space gallery (work zone) keeps its dark-cosmos context.
    ================================================================= */
-.band-space {
-  color: #f3f6ff;
-  --ink: #f4f7ff;
-  --ink-soft: #c9d2e8;
-  --ink-dim: #98a4c4;
-  --rule: rgba(244, 247, 255, 0.16);
-  --rule-soft: rgba(244, 247, 255, 0.08);
-  --card-bg: rgba(255, 255, 255, 0.05);
-  --card-border: rgba(244, 247, 255, 0.16);
-  --glass-rgb: 150 220 245;
-  --glass-alpha: 0.08;
-  --glass-alpha-thin: 0.05;
-  --glass-alpha-thick: 0.12;
-  --glass-border: rgba(244, 247, 255, 0.18);
-  --glass-edge: rgba(255, 255, 255, 0.22);
-  --glass-hair: rgba(255, 255, 255, 0.16);
-  --glass-sheen: rgba(150, 220, 245, 0.55);
-}
-.band-space .band-head { text-shadow: 0 2px 20px rgba(0, 0, 8, 0.45); }
 
 /* the apex. a scrapbook pinned across the DARK COSMOS: the fixed space gradient
    + starfield show straight through. light ink + a sky-blue marker accent. */
@@ -643,9 +609,6 @@ body.preloading .zone-space { overflow-y: clip; }
   min-height: 116vh;
   padding-top: clamp(5rem, 12vh, 8rem);
 }
-.par-far, .par-near { position: absolute; inset: 0; }
-.par-near { z-index: 2; }
-.par-far { z-index: 1; }
 
 /* the hand-drawn thread that loosely strings the cluster */
 .thread {
@@ -665,26 +628,6 @@ body.preloading .zone-space { overflow-y: clip; }
    cool haze so it reads as atmosphere, not a foreground subject. The section
    clips at overflow:hidden, so the wide travel adds no scrollbar. Hidden on
    small screens. */
-.sat-field {
-  position: absolute; inset: 0; z-index: 0;
-  pointer-events: none; overflow: visible;
-}
-.sat-anchor {
-  position: absolute; top: 92%; left: 70%;
-  --sat-d: clamp(26rem, 44vw, 40rem);   /* orbit diameter */
-  width: var(--sat-d); height: var(--sat-d);
-  transform: translate(-50%, -50%);     /* centre the orbit box on the point */
-}
-.sat-orbit {
-  position: absolute; inset: 0;
-  transform-origin: 50% 50%;
-  will-change: transform;
-}
-.sat-arm {
-  position: absolute; top: 0; left: 50%;
-  transform: translateX(-50%);          /* park the satellite at top-centre = radius up */
-  will-change: transform;
-}
 .sat {
   display: block;
   width: clamp(12rem, 18vw, 17rem); height: auto;
@@ -692,7 +635,6 @@ body.preloading .zone-space { overflow-y: clip; }
   filter: brightness(0.95) saturate(0.95) drop-shadow(0 0 50px rgba(120, 150, 200, 0.22));
   will-change: transform;
 }
-@media (max-width: 1024px) { .sat-field { display: none; } }
 
 /* every pinned piece. position owns top/left; transform is OWNED BY GSAP
    (base tilt + drift + dragging), so we never set transform here. */
@@ -703,101 +645,18 @@ body.preloading .zone-space { overflow-y: clip; }
 
 /* THE PHOTO PRINTS — white-matte prints, tilted, taped to the page. */
 .print { width: var(--pw, 15rem); }
-.print-frame {
-  display: block; position: relative;
-  padding: 0.5rem 0.5rem 0.5rem;
-  background: linear-gradient(180deg, #fcfbf8, #f3f0e9);
-  border-radius: 3px;
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.8) inset,
-    0 12px 40px -8px rgba(0, 0, 0, 0.35),
-    0 4px 14px rgba(0, 0, 0, 0.18);
-}
 .print img {
   display: block; width: 100%; height: auto; border-radius: 1px;
   filter: saturate(0.92) contrast(1.02);
 }
 /* a strip of translucent tape, corner chosen per print via data-tape */
-.print[data-tape]:not([data-tape='none']) .print-frame::before {
-  content: ""; position: absolute; width: 3.4rem; height: 1.15rem;
-  background: var(--tape);
-  box-shadow: 0 1px 3px rgba(40, 36, 30, 0.18);
-  -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px);
-}
-.print[data-tape='tl'] .print-frame::before { top: -0.55rem; left: -0.4rem; transform: rotate(-38deg); }
-.print[data-tape='tr'] .print-frame::before { top: -0.55rem; right: -0.4rem; transform: rotate(36deg); }
-.print[data-tape='bl'] .print-frame::before { bottom: -0.55rem; left: -0.4rem; transform: rotate(36deg); }
-.print[data-tape='br'] .print-frame::before { bottom: -0.55rem; right: -0.4rem; transform: rotate(-38deg); }
 
 /* the handwritten note + mono kicker pinned to each print */
-.print-note {
-  position: absolute; display: flex; flex-direction: column; gap: 0.05rem;
-  max-width: 13rem; pointer-events: none;
-  /* Keep both caption lines distinct when the prints spill over the bright sky. */
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6), 0 3px 12px rgba(0, 0, 0, 0.4), 0 0 24px rgba(0, 0, 0, 0.25);
-}
-.note-below .print-note { top: calc(100% + 0.5rem); left: 0.6rem; }
-.note-above .print-note { bottom: calc(100% + 0.5rem); left: 0.6rem; }
-.note-right .print-note { top: 18%; left: calc(100% + 0.9rem); }
-.note-left  .print-note { top: 18%; right: calc(100% + 0.9rem); text-align: right; align-items: flex-end; }
-.note-hand {
-  font-family: var(--script); font-weight: 700;
-  font-size: clamp(1.15rem, 2.1vw, 1.65rem); line-height: 1.05;
-  color: var(--marker); transform: rotate(-3deg);
-}
-.note-kind {
-  font-family: var(--mono); font-size: 0.56rem; font-weight: 500;
-  letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-dim);
-}
-@media (hover: hover) {
-  .print-frame { transition: box-shadow 0.3s ease, transform 0.3s cubic-bezier(0.16,1,0.3,1); }
-  .print:hover .print-frame {
-    transform: translateY(-3px);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.8) inset,
-      0 18px 46px -10px rgba(0, 0, 0, 0.4),
-      0 5px 18px rgba(0, 0, 0, 0.22);
-  }
-}
 
 /* THE MOON — a self-portrait in a lunar window. No frame/tape: it floats in the
    cosmos as its own celestial body, with a soft cold rim of light. */
-.scrap-moon {
-  width: clamp(13rem, 19vw, 18rem);
-  filter: drop-shadow(0 0 60px rgba(120, 150, 200, 0.18));
-}
-.scrap-moon img {
-  display: block; width: 100%; height: auto;
-  filter: drop-shadow(0 8px 26px rgba(0, 0, 0, 0.3));
-}
-.scrap-moon .print-note {
-  position: absolute; top: calc(100% - 1.5rem); left: 8%;
-  display: flex; flex-direction: column; gap: 0.05rem;
-  max-width: 12rem; pointer-events: none;
-}
 
 /* THE MANIFESTO — anchored column, left side, plenty of air */
-.scrap-copy {
-  will-change: auto;
-  width: clamp(18rem, 30vw, 26rem);
-  display: flex; flex-direction: column; gap: clamp(1.1rem, 2.4vw, 1.7rem);
-}
-.space-eyebrow {
-  margin: 0;
-  font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.16em;
-  text-transform: uppercase; color: var(--ink-dim);
-}
-.zone-space .space-title {
-  margin: 0; max-width: 16ch;
-  font-size: clamp(2.4rem, 5.4vw, 4.4rem);
-  line-height: 0.98; letter-spacing: -0.022em; color: var(--ink);
-  text-shadow: 0 2px 40px rgba(0, 0, 7, 0.6);
-}
-.zone-space .space-title .hand-accent {
-  font-family: var(--script); font-weight: 700; font-style: normal;
-  color: var(--marker); letter-spacing: 0; display: inline-block;
-  transform: rotate(-2deg); padding: 0 0.05em;
-}
 
 /* SIDE PROJECTS — a curved WebGL ring of personal builds, above the scrapbook.
    Sits in the same dark-cosmos context; labels render in ion-teal from canvas. */
@@ -805,18 +664,6 @@ body.preloading .zone-space { overflow-y: clip; }
   position: relative; z-index: 3;
   width: 100%; max-width: var(--maxw);
   margin: 0 auto clamp(2rem, 6vh, 5rem); padding-top: clamp(4rem, 10vh, 7rem);
-}
-.space-projects-head { margin-bottom: clamp(1rem, 2.4vh, 1.8rem); }
-.space-projects-title {
-  margin: 0.2rem 0 0;
-  font-size: clamp(1.9rem, 4vw, 3rem);
-  line-height: 1; letter-spacing: -0.02em; color: var(--ink);
-  text-shadow: 0 2px 40px rgba(0, 0, 7, 0.6);
-}
-.space-projects-title .hand-accent {
-  font-family: var(--script); font-weight: 700; font-style: normal;
-  color: var(--marker); letter-spacing: 0; display: inline-block;
-  transform: rotate(-2deg); padding: 0 0.05em;
 }
 .space-projects-stage {
   position: relative;
@@ -828,33 +675,8 @@ body.preloading .zone-space { overflow-y: clip; }
   height: auto;
   margin-inline: calc(-1 * clamp(0.5rem, 4vw, 3rem));
 }
-.space-lede {
-  margin: 0;
-  font-size: clamp(1.02rem, 1.7vw, 1.28rem); line-height: 1.55; color: var(--ink);
-  text-wrap: pretty; text-shadow: 0 1px 18px rgba(0, 0, 6, 0.5);
-}
-.space-note {
-  margin: 0;
-  font-size: clamp(0.92rem, 1.4vw, 1.02rem); line-height: 1.6; color: var(--ink-soft);
-  text-shadow: 0 1px 16px rgba(0, 0, 6, 0.5);
-}
-.space-ps {
-  margin: 0;
-  font-family: var(--script); font-weight: 600;
-  font-size: clamp(1.05rem, 1.8vw, 1.35rem); color: var(--marker);
-  transform: rotate(-1.5deg); transform-origin: left;
-}
 
 /* the red marker doodles in the far field */
-.doodle { width: var(--ds, 3rem); color: var(--marker); line-height: 0; }
-.doodle svg { width: 100%; height: auto; display: block; }
-.doodle--star svg,
-.doodle--flower svg { fill: var(--marker); stroke: none; }
-.doodle--arrow svg,
-.doodle--squiggle svg {
-  fill: none; stroke: var(--marker); stroke-width: 3;
-  stroke-linecap: round; stroke-linejoin: round;
-}
 
 /* TABLET + NARROW DESKTOP — the absolute collage only holds up on wide screens.
    Below ~1024px the scrapbook collapses to a plain readable column with generous
@@ -866,33 +688,14 @@ body.preloading .zone-space { overflow-y: clip; }
     display: flex; flex-direction: column;
   }
   .thread { display: none; }
-  .par-far, .par-near {
-    position: static; display: flex; flex-direction: column; gap: clamp(3.5rem, 9vw, 5rem);
-    align-items: center;
-  }
-  .par-far { order: 2; }
-  .par-near { order: 1; }
   .frag {
     position: static !important;
     transform: none !important;
     inset: auto !important;
     z-index: auto !important;
-  }
-  .doodle { display: none; }   /* decorative scatter — drop it in the clean column */
+  }   /* decorative scatter — drop it in the clean column */
   .print { width: min(72vw, 20rem) !important; }
-  .scrap-moon { width: min(78vw, 22rem) !important; }
-  .print-note { position: static !important; max-width: none; margin-top: 0.6rem; text-align: center !important; align-items: center !important; }
   /* the manifesto leads, with a comfortable measure and a clear gap to the prints */
-  .scrap-copy {
-    width: 100%; max-width: 40rem; order: -1;
-    margin-inline: auto;
-    align-items: center; text-align: center;
-    margin-bottom: clamp(2rem, 6vw, 3.5rem);
-    gap: clamp(1.3rem, 3vw, 2rem);
-  }
-  .space-ps { transform: rotate(-1.5deg); transform-origin: center; }
-  .zone-space .space-title { max-width: 14ch; font-size: clamp(2.2rem, 8vw, 3.6rem); }
-  .space-lede, .space-note { max-width: 38ch; }
 }
 
 /* =================================================================
@@ -1245,15 +1048,15 @@ body.preloading .zone-space { overflow-y: clip; }
 }
 .sky-edge.up { top: clamp(2.5rem, 6vh, 4.5rem); transform: translateX(-50%); }
 .sky-edge.down { bottom: clamp(2rem, 5vh, 4rem); transform: translateX(-50%); }
-.sky-edge.up:hover { transform: translateX(-50%) translateY(-3px); }
-.sky-edge.down:hover { transform: translateX(-50%) translateY(3px); }
-.sky-edge:active { transform: translateX(-50%) scale(0.98); }
-
 .fc-arrow {
   font-size: 0.95rem; line-height: 1; color: var(--ion-700);
   animation: bob 2.4s ease-in-out infinite;
 }
 .sky-edge.up .fc-arrow { animation-direction: alternate; }
+@media (prefers-reduced-motion: reduce) { .fc-arrow { animation: none; } }
+.sky-edge.up:hover { transform: translateX(-50%) translateY(-3px); }
+.sky-edge.down:hover { transform: translateX(-50%) translateY(3px); }
+.sky-edge:active { transform: translateX(-50%) scale(0.98); }
 
 /* one meaningful line under the arrow: the world this marker flies you to,
    set in the brand serif. */
@@ -1706,12 +1509,6 @@ body.preloading .zone-space { overflow-y: clip; }
   text-align: left;
   padding-block: clamp(5rem, 13vh, 9rem);
 }
-.band-head { text-align: center; max-width: 48rem; margin: 0 auto clamp(2.5rem, 6vw, 4rem); }
-.band-title { font-size: clamp(1.9rem, 5vw, 3.6rem); max-width: 18ch; margin: 0.6rem auto 0; }
-.band-lede {
-  margin: 1.2rem auto 0; max-width: 38rem;
-  font-size: clamp(1rem, 1.7vw, 1.18rem); line-height: 1.6; color: var(--ink-soft);
-}
 
 /* SPACE band (creative gallery) — adopt the apex's left-set, off-grid voice so
    scrolling from the black-hole manifesto into the gallery reads as ONE
@@ -1719,85 +1516,16 @@ body.preloading .zone-space { overflow-y: clip; }
    one. Headline scale + cyan italic accent mirror .zone-space .space-title. */
 /* same left inset as the apex (.zone-space) so the content clears the fixed
    glass side-nav and the two headlines start at the identical x. */
-.band-space { padding-inline-start: clamp(4.25rem, 8vw, 8.5rem); }
-.band-space .band-head {
-  text-align: left;
-  max-width: var(--maxw);
-  margin-inline: 0 auto;
-}
-.band-space .band-title {
-  max-width: 20ch;
-  margin-inline: 0;
-  font-size: clamp(2.2rem, 6.5vw, 4.6rem);
-  letter-spacing: -0.02em;
-  line-height: 1.0;
-}
-.band-space .band-title em {
-  font-style: italic;
-  color: var(--ion-glow);
-  text-shadow: 0 0 28px rgba(255, 255, 255, 0.45);
-}
-.band-space .band-lede { margin-inline: 0; }
 
 /* gallery grid — placeholder tiles, ready to swap real images */
-.gallery {
-  list-style: none; margin: 0; padding: 0;
-  display: grid; gap: clamp(0.7rem, 1.4vw, 1.1rem);
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: clamp(8rem, 15vw, 13rem);
-}
-.tile {
-  position: relative; overflow: hidden; border-radius: var(--r-md);
-  border: 1px solid var(--rule); background: var(--rule-soft);
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease;
-}
-.tile.wide { grid-column: span 2; }
-.tile.tall { grid-row: span 2; }
-.tile.big { grid-column: span 2; grid-row: span 2; }
-.tile-ph { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: flex-end; }
 /* SPACE gallery: NO fill — the tiles are true open windows onto the one
    continuous space field (the fixed gradient + starfield). The deep cosmos
    shows straight through; only the hover frame + lift mark them out. */
-.tile-ph-seamless { background: transparent; }
 /* SPACE band tiles = framed portholes onto the cosmos: the deep field still
    shows through, but a faint ion sheen + hairline frame (and a large display
    numeral) make each a deliberate aperture, not an empty placeholder box. */
-.band-space .tile {
-  background: radial-gradient(125% 125% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 62%);
-  border-color: rgba(255, 255, 255, 0.18);
-}
-@media (hover: hover) {
-  .band-space .tile:hover { border-color: var(--ion-glow); }
-}
-.tile-num { font-family: var(--display); font-size: clamp(1.6rem, 3vw, 2.6rem); color: rgba(255, 255, 255, 0.28); padding: 0.5rem 0.8rem; }
-.band-space .tile-num { font-size: clamp(2.4rem, 5vw, 4rem); color: rgba(150, 220, 245, 0.24); }
-.tile-img { object-fit: cover; }
-.tile-cap {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
-  padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.1rem;
-  background: linear-gradient(transparent, rgba(6, 15, 36, 0.78));
-}
-.tile-title { font-weight: 600; font-size: 0.95rem; color: #fff; line-height: 1.2; }
-.tile-meta { font-family: var(--mono); font-size: 0.66rem; color: rgba(220, 238, 252, 0.82); letter-spacing: 0.02em; }
-@media (hover: hover) {
-  .tile:hover { transform: translateY(-4px); border-color: var(--ion); }
-}
-.tile:focus-visible { outline: 2px solid var(--ion); outline-offset: 3px; }
 
 /* clickable gallery tiles → a case study */
-.tile-link { cursor: pointer; }
-.tile-stretch { position: absolute; inset: 0; z-index: 2; }
-.tile-stretch:focus-visible { outline: 2px solid var(--ion); outline-offset: 3px; }
-.tile-go {
-  align-self: flex-end; margin-top: 0.15rem;
-  font-family: var(--mono); font-size: 0.9rem; line-height: 1;
-  color: var(--ion-glow); opacity: 0; transform: translateX(-3px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
-}
-@media (hover: hover) {
-  .tile-link:hover .tile-go { opacity: 1; transform: none; }
-}
-.tile-link:focus-within .tile-go { opacity: 1; transform: none; }
 
 /* PROCESS / WAY-OF-THINKING — sits in the sky world after the case studies.
    A centred serif manifesto over a 2×2 grid of frosted principle cards. */
@@ -1856,20 +1584,11 @@ body.preloading .zone-space { overflow-y: clip; }
   line-height: 1.55; color: #5a6a8c;
 }
 /* about + process + tools */
-.about-grid { display: grid; gap: clamp(1.5rem, 4vw, 3rem); grid-template-columns: 1fr; }
-.about-title { font-size: clamp(1.8rem, 4.5vw, 3rem); line-height: 1.1; max-width: 18ch; margin: 0.6rem 0 0; }
-.about-body { font-size: clamp(1rem, 1.6vw, 1.18rem); line-height: 1.7; color: var(--ink-soft); max-width: 54ch; }
-.about-body strong { color: var(--ink); font-weight: 600; }
-@media (min-width: 820px) { .about-grid { grid-template-columns: 1.05fr 1fr; align-items: start; } }
 
 /* PROCESS RAIL — a vertical instrument spine with glowing nodes (echoes the
    space orbit + altimeter motif); the working method as a readout, not four
    identical glass cards. */
 /* one frosted console holding the whole rail (not four cards) */
-.rail-console {
-  margin: clamp(3rem, 7vw, 5rem) 0 0;
-  padding: clamp(1.7rem, 4vw, 2.6rem) clamp(1.5rem, 4vw, 2.4rem);
-}
 .rail {
   --lane: clamp(1.8rem, 4vw, 2.6rem);
   list-style: none; margin: 0; padding: 0;
@@ -1881,38 +1600,8 @@ body.preloading .zone-space { overflow-y: clip; }
   left: calc(var(--lane) / 2); width: 1.5px; transform: translateX(-50%);
   background: linear-gradient(var(--ion-glow), rgba(255, 255, 255, 0.08));
 }
-.rail-step {
-  display: grid; grid-template-columns: var(--lane) 1fr;
-  align-items: start; gap: 0 clamp(0.9rem, 2.2vw, 1.4rem);
-}
-.rail-marker { display: flex; justify-content: center; padding-top: 0.45rem; }
-.rail-node {
-  width: 10px; height: 10px; border-radius: 50%; position: relative; z-index: 1;
-  background: var(--ion-glow);
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.14), 0 0 11px 1px rgba(255, 255, 255, 0.5);
-}
-.rail-head { display: flex; align-items: baseline; gap: 0.7rem; }
-.rail-n {
-  font-family: var(--display); font-size: clamp(1.3rem, 2.6vw, 1.9rem);
-  color: var(--ion-700); line-height: 1; font-variant-numeric: tabular-nums; opacity: 0.85;
-}
-.rail-t {
-  font-family: var(--display); font-weight: 400;
-  font-size: clamp(1.3rem, 2.6vw, 1.7rem); margin: 0; line-height: 1.1;
-}
-.rail-d { font-size: 0.92rem; color: var(--ink-dim); margin: 0.35rem 0 0; line-height: 1.55; max-width: 52ch; }
 
 /* TOOLKIT — grouped by discipline, typographic, not a wall of identical pills */
-.toolkit {
-  display: flex; flex-wrap: wrap; gap: clamp(1.6rem, 5vw, 3.5rem);
-  margin: clamp(2.5rem, 6vw, 4rem) 0 0;
-}
-.toolkit-h {
-  font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.18em;
-  text-transform: uppercase; color: var(--ion-700); margin: 0 0 0.7rem; font-weight: 500;
-}
-.toolkit-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-.toolkit-group li { font-size: 0.95rem; color: var(--ink-soft); }
 
 /* SCROLL REVEALS for the server-rendered bands — hidden only once JS has taken
    over (body.altitude-ready), so the no-JS / headless default stays fully
@@ -1932,14 +1621,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 @media (max-width: 680px) {
   body { font-size: 17px; }
   .section-head { flex-direction: column; gap: 0.3rem; }
-  .gallery { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 9rem; }
-  .tile.big { grid-column: span 2; grid-row: span 2; }
-  .tile.wide { grid-column: span 2; }
-  .tile.tall { grid-row: span 1; }
-}
-@media (max-width: 380px) {
-  .gallery { grid-template-columns: 1fr; }
-  .tile.big, .tile.wide { grid-column: span 1; }
 }
 @media (max-width: 740px) {
   /* the nav now lives in the bottom dock (mobile-native), so the space zone no
@@ -2109,44 +1790,10 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 }
 
 /* the sign that names the hazard, hung under the crossing */
-.bh-caution__sign {
-  position: absolute;
-  top: clamp(9rem, 23vw, 15rem);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15em;
-  padding: 0.5em 0.9em;
-  font-family: var(--mono);
-  font-size: clamp(0.7rem, 1.5vw, 0.95rem);
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  line-height: 1;
-  color: #14151a;
-  background: #f5c518;
-  border-radius: 4px;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
-  white-space: nowrap;
-}
-.bh-caution__sign small {
-  font-size: 0.5em;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: #2a2410;
-}
-.bh-caution__bolt { font-size: 1.05em; line-height: 1; }
 
 /* subtle "live wire" breathing so the barricade reads as active, not decor */
 .bh-caution:hover .bh-tape { filter: brightness(1.12) saturate(1.1); }
-.bh-caution:hover .bh-caution__sign {
-  transform: translateX(-50%) translateY(-2px);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.6);
-}
-.bh-tape,
-.bh-caution__sign { transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease; }
+.bh-tape { transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease; }
 
 /* PHONES + TABLETS — the hole rendered at desktop scale is bigger than the
    viewport and gets clipped. The ring scales with canvas height (BlackHoleLaser
@@ -2181,13 +1828,12 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   body { opacity: 1; }
   .loader-core { display: none; }
   .navbar { transition: none; }
-  .fc-arrow { animation: none; }
   .sky-portrait { animation: none; }
   :is(.sky-resume, .work-all, .footer-socials a, .footer-links a, .footer-links button, .footer-mark-btn):active { scale: 1; }
 }
 
 /* Clock colours stay light behind the ink and deepen towards the zenith. */
-:is([data-light=night],[data-light=dusk]) .sky-hero :is(.sky-corner,.sky-corner-k,.sky-edge.up,.sky-corner-arrow) {color:white;text-shadow:0 1px 5px #19376488}
+[data-light=night] .sky-hero :is(.sky-corner,.sky-corner-k,.sky-edge.up,.sky-corner-arrow) {color:white;text-shadow:0 1px 5px #19376488}
 [data-light=night] .sky-bank:is(.sky-bank--tl,.sky-bank--tr) {opacity:.32}
 .sky-cloud-bank {translate:0 var(--drift,0px)}
 .sky-portrait {translate:0 calc(var(--drift,0px) * -.55)}
@@ -2205,7 +1851,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .altitude-content :is(.work-all,.gc-go,.fc-dest) {color:inherit}
 .gc-meta::before {display:none}
 .gc-go {flex-shrink:0}
-.altitude-content :is(.display,.gc-title,.think-title,.space-projects-title) {font-weight:500;letter-spacing:-.04em}
 .sky-hero .sky-eyebrow {font-size:clamp(1.0465rem,2vw,1.5rem);font-style:normal;line-height:1.3;margin-bottom:.56em;align-items:center}
 .sky-hero .sky-statement {font-size:min(4.42vw,4.25rem);line-height:1.075;letter-spacing:-.05em}
 .sky-statement .script,.footer-talk .script,.think-title em {font:inherit;letter-spacing:inherit;color:inherit;padding:0}
@@ -2381,7 +2026,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   /* Leave the same clearance above the last chapter when the tape hits
      its minimum offset on a short landscape screen. */
   --tape-clearance:max(0px,21rem - 48lvh);
-  height:calc(161lvh + 9.86*var(--step) + var(--tape-clearance));
+  height:calc(161lvh + 8.25*var(--step) + var(--tape-clearance));
   isolation:isolate;
 }
 /* Depth order, back to front: sky, far prints, the shuttle, notes and near prints. */
@@ -2394,7 +2039,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .orbit,.orbit::after,.orbit::before,.ascent {position:absolute;inset:0;pointer-events:none}
 .ascent {overflow:hidden;opacity:var(--sky-in);mask-image:linear-gradient(black calc(100% - var(--seam)),transparent);background:linear-gradient(#102f60,#2766aa 63%,var(--zenith,#a2d8ff))}
 .orbit {background:radial-gradient(ellipse at 42% 106%,#142545,#050918 64%,#02040c);opacity:var(--dark)}
-.orbit::after {opacity:calc(.74 * var(--space-stars,0));mask-image:none;background-position:0 var(--stars-y)}
+.orbit::after {opacity:calc(.74 * var(--space-stars,0));mask-image:none;background-image:url(/journey/stars-space.svg);background-position:0 var(--stars-y)}
 /* A faint nebula drifting slower than the stars adds a third depth plane. */
 .haze {position:absolute;inset:-40% 0;pointer-events:none;opacity:calc(.55 * var(--space-stars,0));
   background:radial-gradient(ellipse 38% 22% at 18% 30%,#3b4fa833,transparent 70%),radial-gradient(ellipse 30% 18% at 82% 62%,#6a3f9a26,transparent 70%),radial-gradient(ellipse 44% 26% at 40% 88%,#1f6f9a22,transparent 70%);
@@ -2404,7 +2049,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .story-title h2 {margin:0;font:400 clamp(34px,calc(var(--print-unit)*4.6),84px)/1 var(--display,var(--sans));letter-spacing:-.03em}
 .story-title p {margin:.6em 0 0;font:500 clamp(15px,calc(var(--print-unit)*1.6),26px)/1.3 var(--sans);opacity:.82}
 @media(max-width:699px) and (orientation:portrait) {.story-title {text-align:center}}
-.orbit::before {content:"";background:url(/journey/stars.svg) 173px var(--near-y)/1610px auto;opacity:calc(.36 * var(--space-stars,0))}
+.orbit::before {content:"";background:url(/journey/stars-space.svg) 173px var(--near-y)/1610px auto;opacity:calc(.3 * var(--space-stars,0))}
 /* Each object has a permanent spot on the chapter rail. Only its child
    moves under the drift/throw simulation. */
 .story-objects {position:absolute;inset:0;pointer-events:none}
@@ -2413,29 +2058,29 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   bottom:calc(var(--origin) + var(--at)*var(--step));
   width:clamp(66px,9vw,146px);
 }
-[data-orbit=moon] {left:81%;--at:1.07;width:clamp(144px,19vw,360px)}
-[data-orbit=satellite] {left:28%;--at:.47;width:clamp(108px,13vw,198px)}
-[data-orbit=telescope] {left:78%;--at:2.17}
-[data-orbit=station] {left:14%;--at:4.18;width:clamp(92px,12vw,188px)}
-[data-orbit=capsule] {left:79%;--at:5.91}
-[data-orbit=probe] {left:30%;--at:9.36}
+[data-orbit=moon] {left:9%;--at:1.77;width:clamp(144px,16vw,300px)}
+[data-orbit=satellite] {left:56%;--at:0.72;width:clamp(108px,13vw,198px)}
+[data-orbit=telescope] {left:78%;--at:2.52}
+[data-orbit=station] {left:14%;--at:4.53;width:clamp(92px,12vw,188px)}
+[data-orbit=capsule] {left:88%;--at:5.95}
+[data-orbit=probe] {left:47%;--at:7.75}
 .moon-pass {background:url(/hero/moon-window.png) center/contain no-repeat;opacity:.87}
 .satellite-pass {background:url(/space/satellite.png) center/contain no-repeat;aspect-ratio:2.18}
 @media(max-width:699px) and (orientation:portrait) {
-  [data-orbit=moon] {left:76%;--at:1.32;width:36vw}
-  [data-orbit=satellite] {left:18%;--at:.28;width:29vw}
-  [data-orbit=telescope] {left:52%;--at:3.27;width:17vw}
-  [data-orbit=station] {left:79%;--at:4.59;width:22vw}
-  [data-orbit=capsule] {left:77%;--at:6.28;width:20vw}
-  [data-orbit=probe] {left:14%;--at:9.22;width:18vw}
+  [data-orbit=moon] {left:22%;--at:1.67;width:36vw}
+  [data-orbit=satellite] {left:18%;--at:0.46;width:29vw}
+  [data-orbit=telescope] {left:52%;--at:3.62;width:17vw}
+  [data-orbit=station] {left:79%;--at:4.94;width:22vw}
+  [data-orbit=capsule] {left:77%;--at:6.63;width:20vw}
+  [data-orbit=probe] {left:14%;--at:7.8;width:18vw}
 }
-.rocket {position:absolute;z-index:1;left:var(--ship-x);top:var(--ship-y);width:min(7.7vw,12vh);aspect-ratio:212/310;opacity:var(--visible);transform:translate(-50%,-50%) rotate(var(--bank)) scale(var(--depth))}
+.rocket {position:absolute;z-index:1;left:0;top:0;will-change:transform;width:min(7.7vw,12vh);aspect-ratio:212/310;opacity:var(--visible);transform:translate(var(--ship-x),var(--ship-y)) translate(-50%,-50%) rotate(var(--bank)) scale(var(--depth))}
 .rocket:not(:has(canvas)):after {content:"";transform:rotate(var(--turn,0deg));position:absolute;inset:0;background:url(/journey/orbiter.svg) center/contain no-repeat;filter:drop-shadow(0 3px 6px #03162e70)}
 .rocket i {position:absolute;top:92%;left:29%;width:15%;height:68%;opacity:var(--thrust);background:radial-gradient(ellipse 50% 100% at 50% 0,#fff 14%,#b9f6ff 30%,#398fffaa 64%,transparent)}
 .rocket i:nth-child(2){left:42%;top:96%;width:16%;height:85%}
 .rocket i:last-child{left:56%}
 .rocket:has(canvas) i {display:none}
-.rocket canvas {position:absolute;left:-50%;top:-22%;width:200%;height:182%;filter:drop-shadow(0 3px 5px #04152b55)}
+.rocket canvas {position:absolute;left:-50%;top:-22%;width:200%;height:182%}
 /* One document layer, with a stationary camera for the flight behind it. */
 .scrapbook {
   position:absolute; inset:0; overflow:clip; pointer-events:none;
@@ -2485,8 +2130,10 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   transform:translate3d(0,calc(var(--wake)*.8vh),44px) rotate(-11deg);
 }
 .sky-bank--right {left:67%;top:5%;transform:translate3d(0,calc(var(--wake)*1.6vh),95px) scaleX(-1)}
-.story-timeline {position:absolute;left:1vw;top:50%;transform:translateY(-50%);display:flex;flex-direction:column-reverse;pointer-events:auto;transition:opacity .3s}
-.story-timeline[inert] {opacity:0;visibility:hidden;pointer-events:none}
+.story-timeline {position:absolute;left:1vw;top:50%;transform:translateY(-50%);display:flex;flex-direction:column-reverse;pointer-events:auto;transition:opacity .7s cubic-bezier(.4,0,.2,1),translate .7s cubic-bezier(.4,0,.2,1),visibility 0s}
+/* Fade and slide out; visibility flips only once the fade has finished. */
+.story-timeline[inert] {opacity:0;translate:-10px 0;visibility:hidden;pointer-events:none;transition:opacity .7s cubic-bezier(.4,0,.2,1),translate .7s cubic-bezier(.4,0,.2,1),visibility 0s linear .7s}
+@media(prefers-reduced-motion:reduce){.story-timeline,.story-timeline[inert]{translate:none;transition:opacity .3s,visibility 0s linear .3s}}
 .story-timeline button {position:relative;width:40px;height:clamp(22px,3.5vh,34px);display:grid;place-items:center;cursor:pointer}
 .story-timeline button::before {content:"";width:6px;height:1px;background:#fff8}
 .story-timeline button:is([aria-current],:hover,:focus-visible)::before {width:18px;background:#fef4d0;height:2px}
@@ -2506,7 +2153,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .podcast-print a::after {content:"";position:absolute;inset:0;z-index:2}
 .podcast-print video {display:block;width:100%;height:auto}
 .paper img {display:block;width:100%;height:auto;max-height:119cqw;object-fit:cover;filter:contrast(.97) saturate(.93)}
-.paper :is(figcaption,.edge-caption) {display:block;white-space:nowrap;overflow:hidden;font:500 clamp(13px,10.7cqw,33px)/1.25 Caveat,cursive;margin:2.8% 2% 0;transform:rotate(-1.4deg)}
 .paper::before {
   content:"";position:absolute;z-index:1;top:-4%;left:31%;width:33%;height:clamp(10px,1.4vw,26px);
   background:repeating-linear-gradient(92deg,#ffffff1c 0 1px,transparent 1px 4px),#e6eca6cd;
@@ -2530,7 +2176,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   @keyframes stick-tape {from {scale:0 1} to {scale:1 1}}
 }
 @media(max-width:699px) and (orientation:portrait){
-  .story-rail {--print-unit:min(1vw,.6lvh);--origin:67lvh;--step:calc(159*var(--print-unit));height:calc(135lvh + 10.24*var(--step))}
+  .story-rail {--print-unit:min(1vw,.6lvh);--origin:67lvh;--step:calc(159*var(--print-unit));height:calc(135lvh + 8.63*var(--step))}
   .story-note,.story-sticker,.story-title {left:calc(var(--mx) + var(--mdx,0)*var(--print-unit));width:calc(var(--mw)*var(--print-unit));bottom:calc(var(--origin) + var(--mobile-altitude)*var(--step) + var(--mdy,0)*var(--print-unit))}
   .story-note {font-size:clamp(18px,calc(var(--print-unit)*5.5),36px);text-align:center}
   .story-note a {margin:10px auto 0}
@@ -2607,7 +2253,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 }
 .cloudfield>div {filter:brightness(calc(1 - var(--climb,0)*var(--stars,0)*.61 - var(--cloud-dim,0))) sepia(calc(.19*var(--sunset,0)*var(--climb,0)))}
 .ascent {background:linear-gradient(150deg,#122d5238,#06234e0c)}
-.cloudfield>div {opacity:calc(1 - var(--shade,0) - var(--cloud-fade,0))}
+.cloudfield>div {opacity:calc(1 - var(--shade,0)*.52 - var(--cloud-fade,0))}
 .story-note {text-shadow:0 1px 6px #0b204daa,0 3px 16px #041d4c55}
 .corridor {background:#030409;overflow:hidden;isolation:isolate}
 .corridor>canvas,.hall {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -2686,7 +2332,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .corridor[data-light=false] .hall-title {text-shadow:0 2px 26px #0008}
 .corridor[data-light=false] .hall::after {content:"";position:absolute;inset:0;z-index:10;pointer-events:none;background:radial-gradient(ellipse,#04030200 43%,#0003096e 87%),linear-gradient(0deg,#01030688,transparent 29%)}
 
-.rocket[data-diving=true] canvas {filter:none}
 .rocket[data-diving=true]:not(:has(canvas))::after {
   transform:scale(var(--fallback-width),var(--fallback-length));
   filter:none;
@@ -2724,7 +2369,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 
 
 @media(min-width:700px) and (orientation:portrait){
-  .story-rail {--step:44vw;--origin:64lvh;height:calc(152lvh + 9.86*var(--step))}
+  .story-rail {--step:44vw;--origin:64lvh;height:calc(152lvh + 8.25*var(--step))}
   .rocket {width:10vw}
   .story-note {font-size:2.22vw}
   .story-timeline {display:none}
@@ -2751,61 +2396,9 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   [data-file="designare.jpg"] .paper figcaption {text-align:right}
 }
 
-/* Temporary lighting preview. Keep it reachable when the footer hides the dock. */
-.sky-switcher {
-  position:fixed;
-  z-index:121;
-  right:clamp(.8rem,2.2vw,1.4rem);
-  bottom:calc(1rem + env(safe-area-inset-bottom,0px));
-  border-radius:99px;
-  color:#162338;
-  --glass-alpha:.76;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .sky-switcher {transition:opacity .8s ease-in-out .48s}
-}
-body.preloading .sky-switcher {opacity:0;visibility:hidden;transition:none}
-.sky-switcher::before,.sky-switcher::after {
-  content:"";position:absolute;top:50%;pointer-events:none;
-}
-.sky-switcher::before {
-  width:18px;height:18px;left:11px;translate:0 -50%;
-  border-radius:50%;
-  background:linear-gradient(var(--zenith),var(--upper) 56%,var(--horizon));
-  box-shadow:0 0 0 1px #fff9,inset 0 0 0 1px #07153221;
-}
-.sky-switcher::after {
-  width:6px;height:6px;right:14px;
-  border:solid currentColor;border-width:0 1.5px 1.5px 0;
-  transform:translateY(-70%) rotate(45deg);
-}
-.sky-switcher select {
-  appearance:none;
-  -webkit-appearance:none;
-  cursor:pointer;
-  display:block;
-  background:transparent;
-  border:0;border-radius:inherit;
-  color:inherit;
-  padding:0 31px 0 37px;
-  min-height:40px;
-  font:500 14px/1.3 var(--sans);
-}
-.sky-switcher select:focus-visible {outline:2px solid #1465b2;outline-offset:3px}
-@media(max-width:900px) {
-  .sky-switcher {
-    top:calc(clamp(1.3rem,4vh,2.4rem) + 28px);
-    bottom:auto;right:clamp(1.4rem,5vw,4rem);
-  }
-  .sky-switcher select {min-height:42px}
-}
-@media(max-width:430px) and (max-height:810px) {
-  .sky-edge.up {top:calc(clamp(1.3rem,4vh,2.4rem) + 78px)}
-}
 
 /* The draggable surface remains a button so tapping and keyboard activation
    can open a photo or book without starting a throw. */
-.story-sticker:is(.story-toy,.edge-photo) {transform:translateX(-50%)}
 [data-float] {
   display:block;position:relative;width:100%;pointer-events:auto;cursor:grab;
   user-select:none;touch-action:none;-webkit-touch-callout:none;
@@ -2815,7 +2408,7 @@ body.preloading .sky-switcher {opacity:0;visibility:hidden;transition:none}
 [data-float][data-held] {cursor:grabbing}
 [data-orbit] button:not(.satellite-pass),[data-model] {aspect-ratio:1}
 [data-float]>:is(canvas,img,span) {pointer-events:none}
-.story-toy button,.edge-photo button {translate:0 -50%}
+.story-toy button {translate:0 -50%}
 [data-model] canvas {
   display:block;width:100%;height:100%;rotate:var(--angle,0deg);
   position:absolute;inset:0;pointer-events:none;
@@ -2825,14 +2418,9 @@ body.preloading .sky-switcher {opacity:0;visibility:hidden;transition:none}
 [data-float=pencil] {width:38%;left:31%}
 [data-float=pencil] canvas {width:263%;height:auto;left:-81%;top:50%;translate:0 -50%}
 [data-float=pencil] {aspect-ratio:.38}
-.edge-photo .paper {translate:none}
-.edge-photo button>img {display:block;width:100%;max-height:calc(1.3 * var(--w) * var(--print-unit));object-fit:cover;padding:4%;background:#fff9e8;box-shadow:0 2px 6px #0005}
 .photo-hit {position:absolute;inset:0;z-index:3;pointer-events:auto;cursor:zoom-in}
 .flying-sheet .photo-hit,.story-sticker:not([data-pasted]) .photo-hit {display:none}
 @media(prefers-reduced-motion:no-preference){
   .story-sticker[data-pasted]>.paper {transition:scale .24s ease-out}
   .story-sticker[data-pasted]>.paper:has(.photo-hit:hover) {scale:1.045}
-}
-@media(max-width:699px) and (orientation:portrait) {
-  .edge-photo button>img {max-height:calc(1.3 * var(--mw) * var(--print-unit))}
 }

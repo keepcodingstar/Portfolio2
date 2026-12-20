@@ -1,6 +1,11 @@
 'use client';
 import { camera, drawFlight, fly } from './freeFlight';
-import Crossing from './Crossing';
+import dynamic from 'next/dynamic';
+
+// The warp (two WebGL effects) loads after the page is idle, not on first paint.
+const loadCrossing = () => import('./Crossing');
+const Crossing = dynamic(loadCrossing, { ssr: false });
+if (typeof window !== 'undefined') window.addEventListener('load', () => setTimeout(loadCrossing, 4000), { once: true });
 import Drifter from './Drifter';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { windows } from './archive';

@@ -163,6 +163,7 @@ export default function SkyHero() {
         onClick={(event) => goTo('zone-space', event.detail === 0)}
         aria-label="Go up to the creative side"
       >
+        <span className="fc-arrow" aria-hidden>↑</span>
         <span className="fc-dest">The creative side</span>
       </button>
 
@@ -245,6 +246,7 @@ export default function SkyHero() {
         aria-label="Go down to the professional side"
       >
         <span className="fc-dest">The professional side</span>
+        <span className="fc-arrow" aria-hidden>↓</span>
 
       </button>
     </section>

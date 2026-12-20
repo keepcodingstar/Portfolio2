@@ -26,15 +26,6 @@ export default function SkyEffects() {
     return () => window.removeEventListener('popstate', sync);
   }, []);
 
-  function preview(id: string) {
-    const url = new URL(location.href);
-    if (id) url.searchParams.set('sky', id);
-    else url.searchParams.delete('sky');
-    // Preserve the altitude controller's history entry and current scroll position.
-    history.replaceState(history.state, '', url);
-    setPreset(id);
-  }
-
   useEffect(() => {
     const root = document.documentElement;
     if (preset === null) return;
@@ -51,7 +42,8 @@ export default function SkyEffects() {
       [20.5,0x061135,0x344d86,0xacc8ef,1],
       [24,0x061135,0x344d86,0xacc8ef,1],
     ];
-    // Shareable lighting previews. Normal visits follow the local clock.
+    // Visitors get the sky of their local clock. ?sky=<preset> pins one
+    // for testing (no picker on the page).
     const previewHour = presets.find(option => option.id === preset)?.hour;
     function time() {
       const now = new Date();
@@ -100,12 +92,5 @@ export default function SkyEffects() {
     };
   }, []);
 
-  return (
-    <label className="sky-switcher glass" title="Preview time of day">
-      <select aria-label="Time of day" value={preset ?? ''} onChange={event => preview(event.target.value)}>
-        <option value="">Auto</option>
-        {presets.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-      </select>
-    </label>
-  );
+  return null;
 }
