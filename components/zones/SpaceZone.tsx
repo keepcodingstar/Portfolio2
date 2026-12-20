@@ -307,7 +307,7 @@ function PodcastPrint({href}:{href:string}) {
 
 function Scrapbook({ openBook, open }: { openBook: () => void; open: OpenExhibit }) {
   const layer = (front: boolean) => memories.map(memory => (
-    <div key={memory.chapter} className="story-chapter">
+    <div key={memory.chapter} className="story-chapter" data-chapter={memories.indexOf(memory)}>
       {front && <p className="story-note" style={anchor({
         ...memory,
         // Give the shuttle an uninterrupted corridor between prints and copy.
@@ -360,11 +360,17 @@ function Scrapbook({ openBook, open }: { openBook: () => void; open: OpenExhibit
     </div>
   ));
   return <>
-    <h2 className="sr-only">My journey</h2>
     <div className="scrapbook scrapbook--far"><LoosePhotos open={open}/>{layer(false)}</div>
     {/* The shuttle's own sticky layer sits between the two sheets. */}
     <div className="story-flight" aria-hidden><div className="rocket"><i/><i/><i/></div></div>
-    <div className="scrapbook scrapbook--near">{layer(true)}</div>
+    <div className="scrapbook scrapbook--near">
+      {/* A quiet way in, below the first chapter. */}
+      <header className="story-title" style={anchor({desktop:[27,-.6,30],phone:[50,-.42,74]})}>
+        <h2>My story so far</h2>
+        <p>A few moments that got me into design.</p>
+      </header>
+      {layer(true)}
+    </div>
   </>;
 }
 
@@ -392,6 +398,9 @@ export default function SpaceZone() {
     }));
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const notes = Array.from(strip.querySelectorAll<HTMLElement>('.story-note'));
+    // Each chapter lives in two wrappers, one per paper layer.
+    const chapters = memories.map((_,i) => Array.from(strip.querySelectorAll<HTMLElement>(
+      `.story-chapter[data-chapter="${i}"]`)));
     const timeline = stage.querySelector<HTMLElement>('.story-timeline')!;
     const apex = strip.querySelector<HTMLElement>('#zone-blackhole')!;
     const portal = apex.querySelector<HTMLButtonElement>('.bh-caution')!;
@@ -579,6 +588,13 @@ export default function SpaceZone() {
       css.setProperty('--space-stars',String(smooth((bottom/height-.95)/.52)));
       css.setProperty('--stars-y',(scenery*1140+capture*360)+'px');
       css.setProperty('--near-y',(scenery*2680+capture*870)+'px');
+      css.setProperty('--haze-y',(scenery*520+capture*160)+'px');
+      // One chapter in focus at a time: the rest of the scrapbook recedes.
+      chapters.forEach((wrappers,i) => {
+        const off = Math.abs(bottom-altitudes[i]-height*.5)/height;
+        const focus = (.42+.58*(1-smooth((off-.3)/.38))).toFixed(3);
+        for (const wrapper of wrappers) if (wrapper.style.opacity!==focus) wrapper.style.opacity=focus;
+      });
       css.setProperty('--dark',String(.06+.78*smooth((bottom/height-.60)/.94)+.16*smooth(progress/.45)));
       css.setProperty('--sky-in',String(smooth((launch-.05)/.75)));
       css.setProperty('--seam',Math.max(0,30*(1-smooth((launch-.55)/.45)))+'%');
@@ -666,6 +682,7 @@ export default function SpaceZone() {
         <div className="story-stage">
           <div className="ascent" aria-hidden>
             <div className="orbit" />
+            <div className="haze" />
           </div>
           <nav className="story-timeline" aria-label="Story chapters">
             {memories.map(({chapter},i) => <button key={chapter} aria-label={chapter} onClick={()=>{
