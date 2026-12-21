@@ -50,7 +50,7 @@ export default function TopBlackHole({near,enter}:{near:boolean;enter:()=>void})
         type="button"
         className="bh-caution"
         onClick={enter}
-        aria-label="Enter the black hole to explore my AI engineering work"
+        aria-label="Caution: the black hole"
       >
         <span className="bh-tape bh-tape--a" aria-hidden>
           <span className="bh-tape__text">

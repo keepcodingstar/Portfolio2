@@ -12,10 +12,12 @@ import dynamic from 'next/dynamic';
 // bring it back; its code and assets are untouched and only load when enabled.
 export const CORRIDOR_ENABLED = false;
 
-function warpToEngineering() {
+// Without the corridor, touching the black hole warps the page into it and
+// reloads, landing the visitor back on the hero.
+function warpHome() {
   const hole = document.querySelector('.bh-stage')?.getBoundingClientRect();
   import('@/components/blackHoleWarp').then(({ runWarp }) =>
-    runWarp(hole ? hole.left+hole.width/2 : innerWidth/2, hole ? hole.top+hole.height/2 : 0, '/ai-engineer')).catch(() => window.location.assign('/ai-engineer'));
+    runWarp(hole ? hole.left+hole.width/2 : innerWidth/2, hole ? hole.top+hole.height/2 : 0, '/'));
 }
 const Corridor = dynamic(() => import('./Corridor'), { ssr: false });
 import Sketchbook, { BookCover } from './Sketchbook';
@@ -439,7 +441,7 @@ export default function SpaceZone() {
     document.documentElement.addEventListener('pointerleave', () => { cursor = undefined; },
       { signal: controller.signal });
     function requestEntry(event:MouseEvent) {
-      if (!CORRIDOR_ENABLED) return; // the tape navigates through the warp
+      if (!CORRIDOR_ENABLED) return; // the tape plays the warp and reloads instead
       if (reduce.matches || (ship.dataset.flight === 'CONSUMED' && ship.dataset.diving !== 'true')) return;
       event.stopPropagation();
       if (pendingEntry) return;
@@ -738,7 +740,7 @@ export default function SpaceZone() {
             </div>
           ))}
         </div>
-        <TopBlackHole near={nearHole && !corridor} enter={CORRIDOR_ENABLED ? ()=>setCorridor(true) : warpToEngineering} />
+        <TopBlackHole near={nearHole && !corridor} enter={CORRIDOR_ENABLED ? ()=>setCorridor(true) : warpHome} />
         <Scrapbook open={open} openBook={()=>setBookOpen(true)} />
       </div>
       {bookOpen && <Sketchbook close={() => setBookOpen(false)} />}
