@@ -132,15 +132,19 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
   // scene graph exists) so they keep rendering just outside the frame and drift
   // away smoothly. Handful of clouds → the always-render cost is negligible.
   const culledOff = useRef(false);
-  const setFrameloop = useThree((state) => state.setFrameloop);
+  const getState = useThree((state) => state.get);
   // Far from the sky (deep in the story or the footer) no cloud is in frame.
   // Stop the full-screen render loop there; any scroll wakes it again.
   useEffect(() => {
-    const wake = () => setFrameloop('always');
+    // Fiber resets its clock even when setting the same loop mode.
+    const wake = () => {
+      const state = getState();
+      if (state.frameloop === 'never') state.setFrameloop('always');
+    };
     window.addEventListener('scroll', wake, { passive: true });
     window.addEventListener('resize', wake);
     return () => { window.removeEventListener('scroll', wake); window.removeEventListener('resize', wake); };
-  }, [setFrameloop]);
+  }, [getState]);
 
   // px→world conversion uses the CANVAS height, not window.innerHeight: the
   // canvas is what the camera actually sees, and (fixed at 100lvh) it holds
@@ -205,13 +209,14 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
       high.current.position.z=animate ? Math.min(climb,2)*.56 : 0;
       high.current.updateWorldMatrix(true,true);
     }
-    g.position.x = animate ? Math.sin(state.clock.elapsedTime / 16) * 0.5 : 0;
 
     // curtain: until `entered` fires every cloud sits in the COVER pose (full
     // screen); once it does, each slides OUT to rest — centre clouds first, edges
     // last — so the cover parts left/right. SPA returns skip the curtain while
     // retaining ambient drift; reduced motion also skips straight to rest.
-    const t = state.clock.getElapsedTime();
+    // The curtain and drift must survive a full offscreen pause and resume.
+    const t = performance.now() / 1000;
+    g.position.x = animate ? Math.sin(t / 16) * 0.5 : 0;
     if (intro && entered && animate && introStart.current === null) {
       // A late first draw joins the scene at rest.
       introStart.current = positioned.current ? t : t - PART_DURATION;
@@ -257,7 +262,7 @@ function Sky({ animate, intro, entered }: { animate: boolean; intro: boolean; en
 
     positioned.current = true;
     const settled = !intro || !animate || (introStart.current !== null && t - introStart.current > PART_DURATION + 1);
-    if (settled && !g.visible && !high.current?.visible && !workGroup.current?.visible) setFrameloop('never');
+    if (settled && !g.visible && !high.current?.visible && !workGroup.current?.visible) state.setFrameloop('never');
   }, -1);
 
   return (

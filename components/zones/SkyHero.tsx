@@ -161,10 +161,10 @@ export default function SkyHero() {
         type="button"
         className="sky-edge up"
         onClick={(event) => goTo('zone-space', event.detail === 0)}
-        aria-label="Go up to the creative side"
+        aria-label="Go up to get to know me"
       >
         <span className="fc-arrow" aria-hidden>↑</span>
-        <span className="fc-dest">The creative side</span>
+        <span className="fc-dest">Get to know me</span>
       </button>
 
       {/* Background cloud bank — beds the hero inside a real weather system so
@@ -243,9 +243,9 @@ export default function SkyHero() {
         type="button"
         className="sky-edge down"
         onClick={(event) => goTo('zone-work', event.detail === 0)}
-        aria-label="Go down to the professional side"
+        aria-label="Go down to explore my work"
       >
-        <span className="fc-dest">The professional side</span>
+        <span className="fc-dest">Explore my work</span>
         <span className="fc-arrow" aria-hidden>↓</span>
 
       </button>
