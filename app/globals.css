@@ -2056,16 +2056,17 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   bottom:calc(var(--origin) + var(--at)*var(--step));
   width:clamp(66px,9vw,146px);
 }
-[data-orbit=moon] {left:9%;--at:1.77;width:clamp(144px,16vw,300px)}
+[data-orbit=moon] {left:71%;--at:1.82;width:min(16vw,300px)}
 [data-orbit=satellite] {left:56%;--at:0.72;width:clamp(108px,13vw,198px)}
 [data-orbit=telescope] {left:78%;--at:2.52}
 [data-orbit=station] {left:14%;--at:4.53;width:clamp(92px,12vw,188px)}
 [data-orbit=capsule] {left:88%;--at:5.95}
 [data-orbit=probe] {left:47%;--at:7.75}
-.moon-pass {background:url(/hero/moon-window.png) center/contain no-repeat;opacity:.87}
+[data-orbit=moon][data-eclipse] {z-index:3}
+.moon-pass::before {content:"";position:absolute;inset:0;transform:scaleX(-1);background:url(/hero/moon-window.png) center/contain no-repeat}
 .satellite-pass {background:url(/space/satellite.png) center/contain no-repeat;aspect-ratio:2.18}
 @media(max-width:699px) and (orientation:portrait) {
-  [data-orbit=moon] {left:22%;--at:1.67;width:36vw}
+  [data-orbit=moon] {left:71%;--at:1.95;width:30vw}
   [data-orbit=satellite] {left:18%;--at:0.46;width:29vw}
   [data-orbit=telescope] {left:52%;--at:3.62;width:17vw}
   [data-orbit=station] {left:79%;--at:4.94;width:22vw}
@@ -2458,7 +2459,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   }
   .sky-hero .sky-portrait {
     width: min(105vw, 65svh);
-    bottom: clamp(6.5rem, 14svh, 9rem);
+    bottom: calc(clamp(8.5rem, 18svh, 11rem) + env(safe-area-inset-bottom, 0px));
     right: -2vw;
   }
 }

@@ -81,6 +81,8 @@ uniform float uAspect;   // viewport w/h
 // disk in the fragment output. The visual is content STREAKING radially toward
 // the hole (spaghettification), with a gentle swirl and chromatic fringing —
 // the extending stretch reads as material being drawn into the hole on top.
+vec2 mirrorUv(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
+
 void main() {
   vec2 uv = vUv;
 
@@ -119,9 +121,9 @@ void main() {
     sd.x /= uAspect;
     vec2 suv = uHole + sd;
 
-    float cr = texture2D(uTex, suv + chromaDir * ca).r;
-    float cg = texture2D(uTex, suv).g;
-    float cb = texture2D(uTex, suv - chromaDir * ca).b;
+    float cr = texture2D(uTex, mirrorUv(suv + chromaDir * ca)).r;
+    float cg = texture2D(uTex, mirrorUv(suv)).g;
+    float cb = texture2D(uTex, mirrorUv(suv - chromaDir * ca)).b;
 
     float w = 1.0 - t * 0.55;             // near samples dominate
     col += vec3(cr, cg, cb) * w;
@@ -129,13 +131,15 @@ void main() {
   }
   col /= total;
 
-  // anything pulled past the texture edge reads as empty space
+  // The hole sits at (or above) the top edge, so most in-fall samples come
+  // from past the image. A hard black there read as a fake patch over the
+  // hole, so the mirrored edge fades out into the sky's own deep-space tone.
   vec2 edgeSd = pullDir * sr;
   edgeSd.x /= uAspect;
   vec2 edgeSuv = uHole + edgeSd;
-  if (edgeSuv.x < 0.0 || edgeSuv.x > 1.0 || edgeSuv.y < 0.0 || edgeSuv.y > 1.0) {
-    col = vec3(0.0);
-  }
+  vec2 past = max(-edgeSuv, edgeSuv - 1.0);
+  float outside = max(max(past.x, past.y), 0.0);
+  col = mix(col, vec3(0.025, 0.035, 0.09), smoothstep(0.0, 0.45, outside));
 
   // dim the whole frame as it finishes folding into the hole
   col *= (1.0 - smoothstep(0.72, 1.0, p));
@@ -166,7 +170,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     window.clearTimeout(navigationTimeout);
     window.location.assign(destination);
   };
-  navigationTimeout = window.setTimeout(navigate, 6500);
+  navigationTimeout = window.setTimeout(navigate, 7500);
   let restoreStage = () => {};
   // A browser Back traversal can restore the previous document from its cache.
   // Remove the departure veil and restore the black hole when that happens.
@@ -219,6 +223,13 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     bhStage.style.position = 'fixed';
     bhStage.style.zIndex = '2147483646';
     bhStage.style.pointerEvents = 'none';
+    // Once the page has been swallowed, the hole collapses into itself.
+    const core = bhStage.firstElementChild as HTMLElement | null;
+    if (core) {
+      const restorePosition = restoreStage;
+      restoreStage = () => { gsap.killTweensOf(core); gsap.set(core, { clearProps: 'transform,opacity' }); restorePosition(); };
+      gsap.to(core, { scale: 0, rotate: 160, opacity: .4, transformOrigin: '50% 50%', duration: 1.05, delay: 1.0, ease: 'power3.in' });
+    }
   }
 
   const overlay = document.createElement('div');
@@ -283,7 +294,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
       gsap
         .timeline({ onComplete: () => { cleanup(); navigate(); } })
         .to(veil, { opacity: 1, duration: 0.28, ease: 'power2.in' })
-        .to({}, { duration: 0.12 });
+        .to({}, { duration: 1 }); // hold on black for a beat before the reload
     },
   });
 }

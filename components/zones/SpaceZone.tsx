@@ -117,7 +117,7 @@ const memories: Memory[] = [
     chapter: 'Vinnovate IT', logo: 'vinnovate.svg',
     text: 'I joined Vinnovate IT, a student club, and made poster after poster until I became its UI/UX Head.',
     desktop: [51, 1.32, 25], phone: [50, 1.33, 74],
-    toys: [{ kind: 'controller', label: 'Video games', desktop: [-7, 17, 9], phone: [24, 96, 30], tilt: 9 }],
+    toys: [{ kind: 'controller', label: 'Video games', desktop: [-7, 17, 9], phone: [-24, 104, 24], tilt: 9 }],
     prints: [
       { caption: 'User research', file: 'daily-news.jpg', alt: 'Me conducting very serious user research', desktop: [-27, 4, 17], phone: [-14, 60, 44], tilt: -6,
         story: 'Sample size of one. I interviewed myself and, surprisingly, we agreed on everything.' },
@@ -424,6 +424,8 @@ export default function SpaceZone() {
     let inRange = false;
     let turnOrigin: (TrackPose & { altitude: number }) | undefined;
     let fallVisibility = 1;
+    const moon = strip.querySelector<HTMLElement>('.moon-pass')!;
+    let lunarStart: number | undefined;
     let pendingEntry=false;
     let lastApproach = 1;
     // Shy shuttle: when the cursor touches it, it eases a short way in the
@@ -565,8 +567,33 @@ export default function SpaceZone() {
       }
       if (still) pose = { x:lane, y:.24, bank:0, depth:1 };
       let { x, y } = pose;
-      const { bank } = pose;
-      if (still || captured || failed || state === 'GROUNDED') { nudge.toX = nudge.toY = 0; }
+      let { bank } = pose;
+      // One powered flyby per ascent. Track the actual moon so a displaced
+      // moon still works, and blend out if the visitor scrolls past quickly.
+      const lunar = moon.getBoundingClientRect();
+      const mx = lunar.left + lunar.width/2 - layer.left;
+      const my = lunar.top + lunar.height/2 - layer.top;
+      const radius = Math.min(lunar.width*.78, mx*.91, (width-mx)*.91);
+      const eligible = !still && !failed && !captured && !turn && !approachHole &&
+        state==='ORBITING' && radius>lunar.width*.54 && lunar.width>0;
+      if (my < -height*.25 && !turn) lunarStart = undefined;
+      if (eligible && lunarStart===undefined && my>height*.32 && my<height*.58) lunarStart=now;
+      const elapsed = lunarStart===undefined ? Infinity : now-lunarStart;
+      let eclipse=false, loop=0;
+      if (elapsed<4000 && eligible) {
+        const angle=clamp((elapsed-700)/2600)*Math.PI*2;
+        loop=smooth(elapsed/700)*smooth((4000-elapsed)/700)
+          *smooth(my/(height*.27))*smooth((height-my)/(height*.35));
+        const cos=Math.cos(angle), sin=Math.sin(angle);
+        x+=((mx-radius*cos)/width*100-x)*loop;
+        y+=((my-radius*.46*sin)/height-y)*loop;
+        bank+=(Math.atan2(sin,.46*cos)*180/Math.PI-bank)*loop;
+        pose.depth+=(.74-.21*sin-pose.depth)*loop;
+        eclipse=sin>0 && loop>.7;
+        update();
+      }
+      moon.parentElement?.toggleAttribute('data-eclipse',eclipse);
+      if (loop || still || captured || failed || state === 'GROUNDED') { nudge.toX = nudge.toY = 0; }
       else if (cursor && layer.width) {
         const cx = layer.left+x/100*layer.width+nudge.toX, cy = layer.top+y*layer.height+nudge.toY;
         const ax = cx-cursor.x, ay = cy-cursor.y, gap = Math.hypot(ax,ay);
@@ -621,7 +648,7 @@ export default function SpaceZone() {
       const dx = (.5-x/100)*width, dy = (y-focusY)*height;
       const units = 30/Math.max(1,shipWidth*shipDepth);
       if (visibility > 0) {
-        fly?.({progress:flight,bank,wing:pass.roll*pass.blend,still,capture:phase,launch:lift,turn:signedTurn,
+        fly?.({progress:flight,bank:bank*(1-loop),wing:pass.roll*pass.blend*(1-loop)+.42*loop,still,capture:phase,launch:lift,turn:signedTurn,
           targetX: (dx*Math.cos(radians)-dy*Math.sin(radians))*units,
           targetY: (dx*Math.sin(radians)+dy*Math.cos(radians))*units,
           release:path.release,separation,enginePower:path.enginePower,stall:failed});
