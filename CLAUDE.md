@@ -75,7 +75,7 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
 - 2026-12-22: Footer. One wide photo per time of day (`public/footer/field-*.webp`, day is
   `field-desk.webp`), all graded from the original day shot with a transparent sky; the page sky
   shows behind. Glows in `.ground-scape` must fade out before the footer's top edge or they leave a band.
-- 2026-12-22: Hero portrait is picked at random per visit from `PORTRAITS` in `SkyHero.tsx`, never the last one shown
-  (`?me=book|macbook|ipad` pins one). All cutouts share one 1800x1012 framing.
+- 2026-12-22: Hero portrait is picked at random per visit from `PORTRAITS` in `SkyHero.tsx`, never the last one shown,
+  and swapped for another one each time he scrolls fully off screen (`?me=book|macbook|ipad` pins one). All cutouts share one 1800x1012 framing.
 - 2026-12-22: `Fireflies.tsx` runs only at night in the footer; they hover and fly away from the cursor. On phones the
   footer photo sits above the text (`--soil` is the ground colour under it) so nothing covers his face.

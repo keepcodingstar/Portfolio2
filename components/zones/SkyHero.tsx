@@ -1,14 +1,16 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import { flushSync } from 'react-dom';
+import Image, { getImageProps } from 'next/image';
 import { gsap } from 'gsap';
 import { useAltitude } from '@/components/AltitudeProvider';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 // The same photo on the cloud with a different thing in hand. Each visit shows
-// one at random, never the one shown last. `?me=<id>` pins one for testing.
+// one at random, never the one shown last, and it changes again whenever he
+// scrolls out of view. `?me=<id>` pins one for testing.
 const PORTRAITS = [
   { id: 'book', src: '/hero/sameer-cloud.png' },
   { id: 'macbook', src: '/hero/sameer-cloud-macbook.webp' },
@@ -32,6 +34,14 @@ function pickPortrait() {
   } catch {}
   return next.src;
 }
+
+const portraitProps = (src: string) => ({
+  src,
+  alt: '',
+  width: 1800,
+  height: 1013,
+  sizes: '(max-width: 1680px) 80vw, 1344px',
+});
 
 /**
  * The hinge of the whole site: an editorial THESIS read over a cockpit canopy of
@@ -62,6 +72,51 @@ export default function SkyHero() {
     if (picked.current) return;
     picked.current = true;
     setPortrait(pickPortrait());
+  }, []);
+
+  // Once he has been seen and is fully off screen, change what he is holding.
+  // The next picture is ready before the swap, and a swap that would land after
+  // he is back in view waits for the next time he leaves.
+  const figure = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let seen = false;
+    let next: { src: string; ready: Promise<void> } | undefined;
+    const observer = new IntersectionObserver(async ([entry]) => {
+      if (entry.isIntersecting) {
+        seen = true;
+        return;
+      }
+      if (!seen) return;
+      if (!next) {
+        const src = pickPortrait();
+        const { props } = getImageProps(portraitProps(src));
+        const image = new window.Image();
+        image.sizes = props.sizes ?? '';
+        image.srcset = props.srcSet ?? '';
+        image.src = props.src;
+        next = { src, ready: image.decode() };
+      }
+      const pending = next;
+      try {
+        await pending.ready;
+      } catch {
+        // It did not load. Keep the current picture and try again next time.
+        if (next === pending) next = undefined;
+        return;
+      }
+      // Measure now: the observer reports a fast scroll back a frame late.
+      const bounds = figure.current?.getBoundingClientRect();
+      const away = bounds && (bounds.bottom <= 0 || bounds.top >= window.innerHeight);
+      if (!away || next !== pending) return;
+      next = undefined;
+      seen = false;
+      flushSync(() => setPortrait(pending.src));
+    }, { rootMargin: '80px' });
+    observer.observe(figure.current!);
+    return () => {
+      next = undefined;
+      observer.disconnect();
+    };
   }, []);
 
   useIsomorphicLayoutEffect(() => {
@@ -224,17 +279,14 @@ export default function SkyHero() {
           conceptual layer as the CloudField clouds: soft mask into the sky, three
           drifting puffs to blend the base. The type reads over the top; on
           desktop he sits offset to the right so the copy has clean air. */}
-      <figure className="sky-portrait" aria-hidden>
+      <figure className="sky-portrait" ref={figure} aria-hidden>
         {portrait && <Image
           className="sky-portrait-img"
           onLoad={(event) => event.currentTarget.setAttribute('data-loaded', '')}
-          src={portrait}
+          {...portraitProps(portrait)}
           alt=""
-          width={1800}
-          height={1013}
           priority
           fetchPriority="high"
-          sizes="(max-width: 1680px) 80vw, 1344px"
         />}
         <span className="sky-puff sky-puff--a" aria-hidden />
         <span className="sky-puff sky-puff--b" aria-hidden />
