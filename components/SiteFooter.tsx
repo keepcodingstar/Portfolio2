@@ -2,6 +2,7 @@
 
 import type { ZoneId } from '@/components/AltitudeProvider';
 import { OPEN_FEEDBACK_EVENT } from '@/components/feedback/exploration';
+import Fireflies from '@/components/Fireflies';
 import HomeLink from '@/components/HomeTransition';
 
 /**
@@ -48,6 +49,8 @@ export default function SiteFooter({ goTo }: Props) {
       {/* the grassland you land on — purely decorative, sits behind the content */}
       <div className="ground-scape" aria-hidden>
         <div className="gs-grassland" />
+        <div className="gs-air" />
+        <Fireflies />
       </div>
 
       {/* ─ the brand mark — pinned over the open field, above the figure ─ */}

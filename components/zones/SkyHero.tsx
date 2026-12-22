@@ -1,11 +1,37 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { gsap } from 'gsap';
 import { useAltitude } from '@/components/AltitudeProvider';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+// The same photo on the cloud with a different thing in hand. Each visit shows
+// one at random, never the one shown last. `?me=<id>` pins one for testing.
+const PORTRAITS = [
+  { id: 'book', src: '/hero/sameer-cloud.png' },
+  { id: 'macbook', src: '/hero/sameer-cloud-macbook.webp' },
+  { id: 'ipad', src: '/hero/sameer-cloud-ipad.webp' },
+];
+
+function pickPortrait() {
+  const pinned = new URLSearchParams(location.search).get('me');
+  const match = PORTRAITS.find(({ id }) => id === pinned);
+  if (match) return match.src;
+  let last: string | null = null;
+  try {
+    last = localStorage.getItem('sky-portrait');
+  } catch {
+    // Storage can be blocked. Any portrait is fine then.
+  }
+  const options = PORTRAITS.filter(({ id }) => id !== last);
+  const next = options[Math.floor(Math.random() * options.length)];
+  try {
+    localStorage.setItem('sky-portrait', next.id);
+  } catch {}
+  return next.src;
+}
 
 /**
  * The hinge of the whole site: an editorial THESIS read over a cockpit canopy of
@@ -28,6 +54,15 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 export default function SkyHero() {
   const root = useRef<HTMLElement>(null);
   const { goTo } = useAltitude();
+  // The page is prerendered, so the pick happens in the browser. The figure
+  // keeps its size meanwhile and the image fades in once loaded.
+  const [portrait, setPortrait] = useState<string>();
+  const picked = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    if (picked.current) return;
+    picked.current = true;
+    setPortrait(pickPortrait());
+  }, []);
 
   useIsomorphicLayoutEffect(() => {
     type PositionedDetail = { restored: boolean };
@@ -190,17 +225,17 @@ export default function SkyHero() {
           drifting puffs to blend the base. The type reads over the top; on
           desktop he sits offset to the right so the copy has clean air. */}
       <figure className="sky-portrait" aria-hidden>
-        <Image
+        {portrait && <Image
           className="sky-portrait-img"
           onLoad={(event) => event.currentTarget.setAttribute('data-loaded', '')}
-          src="/hero/sameer-cloud.png"
+          src={portrait}
           alt=""
           width={1800}
           height={1013}
           priority
           fetchPriority="high"
           sizes="(max-width: 1680px) 80vw, 1344px"
-        />
+        />}
         <span className="sky-puff sky-puff--a" aria-hidden />
         <span className="sky-puff sky-puff--b" aria-hidden />
         <span className="sky-puff sky-puff--c" aria-hidden />
