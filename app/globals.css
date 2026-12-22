@@ -1918,7 +1918,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 /* The evening field photos have transparent skies. Keep their light intact
    and add contrast only under the lower footer links. */
 [data-field=night] .lower-world .gs-grassland {
-  background-image:url('/footer/field-desk-night.png');
+  background-image:url('/footer/field-night.webp');
 }
 [data-field=night] .lower-world .gs-grassland::after {
   background:linear-gradient(transparent 62%,#00091c80);
@@ -1933,26 +1933,27 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   background:linear-gradient(transparent,#b3bfe31c 32lvh,#d6b6cb76 72%,#ffc89a 88%);
 }
 [data-field=sunset] .lower-world .ground-scape {
-  background:radial-gradient(ellipse 75% 32% at 5% 20%,#ffe3ac,transparent);
+  /* the glow must fade out before the footer's top edge, or it leaves a band */
+  background:radial-gradient(ellipse 75% 20% at 5% 20%,#ffe3ac,transparent);
 }
 [data-field=sunset] .lower-world .gs-grassland {
-  background-image:url('/footer/field-desk-sunset.png');
+  background-image:url('/footer/field-sunset.webp');
 }
 [data-field=sunset] .lower-world .gs-grassland::after {
   background:linear-gradient(transparent 47%,#190f0859 68%,#100b08cc);
 }
 [data-field=sunset] .lower-world .colo-k {color:#f2e4d2}
-/* Use only the alpha of each cutout over the original photograph. This
-   preserves the portrait, grass and mist at the source resolution. */
 :is([data-field=dawn],[data-field=meadow]) .lower-world {
   background:linear-gradient(transparent,#cec5d921 30lvh,transparent 52%,color-mix(in srgb,var(--zenith),white 46%) 84%);
 }
 :is([data-field=dawn],[data-field=meadow]) .lower-world .ground-scape {
   background:
-    radial-gradient(ellipse 76% 26% at var(--sun-side,15%) 21%,#ffdbb788,transparent),
+    radial-gradient(ellipse 76% 21% at var(--sun-side,15%) 21%,#ffdbb788,transparent),
     linear-gradient(transparent,color-mix(in srgb,var(--upper),#e4d7e0 65%) 13%,var(--horizon) 31%);
 }
-:is([data-field=dawn],[data-field=meadow]) .lower-world .gs-grassland {
+/* Meadow uses only the alpha of its cutout over the original photograph. This
+   preserves the portrait, grass and mist at the source resolution. */
+[data-field=meadow] .lower-world .gs-grassland {
   bottom:-4px;
   background-position:center var(--crop);
   mask-image:var(--ridge);
@@ -1960,11 +1961,8 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   mask-repeat:no-repeat;
   mask-position:center calc(var(--crop) + 3px);
 }
-[data-field=dawn] .lower-world .zone-ground {min-height:max(92svh,66vw)}
 [data-field=dawn] .lower-world .gs-grassland {
-  --crop:60%;
-  --ridge:url('/footer/dawn-alpha.png');
-  background-image:url('/footer/field-desk-dawn.png');
+  background-image:url('/footer/field-dawn.webp');
 }
 [data-field=meadow] .lower-world .ground-scape {--sun-side:90%}
 [data-field=meadow] .lower-world .gs-grassland {
@@ -1976,20 +1974,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   background:linear-gradient(transparent 47%,#05142245 66%,#031318d9 100%);
 }
 :is([data-field=dawn],[data-field=meadow]) .lower-world .colo-k {color:#e3e8ed}
-@media(max-width:739px) {
-  [data-field=dawn] .lower-world .zone-ground {padding-top:max(86vw,49svh)}
-  [data-field=dawn] .lower-world .ground-scape {
-    background:linear-gradient(transparent,#edced1 17%,#0a1c20 56%);
-  }
-  [data-field=dawn] .lower-world .gs-grassland {
-    height:max(104vw,60svh);
-    mask-image:var(--ridge),linear-gradient(black 74%,transparent);
-    mask-position:center calc(var(--crop) + 3px),center;
-    mask-size:cover,100% 100%;
-    mask-composite:intersect;
-  }
-  [data-field=dawn] .lower-world .footer-mark {top:max(16vw,9svh)}
-}
 [data-field=twilight] .lower-world {
   background:linear-gradient(transparent,#9997c430 28lvh,#a7a4cf80 65%,#9585bd 81%,#ecbdbe 90%);
 }
@@ -1997,7 +1981,7 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   background:linear-gradient(transparent,#dcb1c8 12%,#ffcfb5 22%,transparent 34%);
 }
 [data-field=twilight] .lower-world .gs-grassland {
-  background-image:url('/footer/field-desk-twilight.png');
+  background-image:url('/footer/field-twilight.webp');
 }
 [data-field=twilight] .lower-world .colo-k {color:#e4deee}
 .altitude-bg .sky::after,.orbit::after {

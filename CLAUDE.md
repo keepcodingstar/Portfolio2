@@ -72,3 +72,6 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
 - 2026-12-20: VIT chapter got four small selfie prints (vit-*.webp) in their own
   cluster; every chapter above it moved up .35 step (waypoints, orbits, rail
   heights and the flight test ranges moved with it).
+- 2026-12-22: Footer. One wide photo per time of day (`public/footer/field-*.webp`, day is
+  `field-desk.webp`), all graded from the original day shot with a transparent sky; the page sky
+  shows behind. Glows in `.ground-scape` must fade out before the footer's top edge or they leave a band.
