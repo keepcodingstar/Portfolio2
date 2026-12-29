@@ -187,3 +187,14 @@
   .storyTrack .inlinePlayButton { grid-area: 2 / 1; justify-self: start; margin-top: 12px; }
   .storyTrack .trackStatus { grid-area: 3 / 1; text-align: left; }
 }
+
+/* Night: panels turn dark; photos, scent notes and the Vaanan card do not. */
+:global([data-light=night]) :is(.soundChannel, .profileStage, .comparisonStage, .interactionOrder li:last-child) { background: var(--night-panel); }
+:global([data-light=night]) :is(.directionBoard, .profileStage, .comparisonStage) { border-color: var(--night-edge); }
+:global([data-light=night]) .fragranceGrid img { border-color: transparent; }
+:global([data-light=night]) :is(.layerWave, .layerConnection) { color: #9db8e0; }
+:global([data-light=night]) .musicalLayers > div + div { border-color: #4d6ba3; }
+/* This artwork is drawn on white and trimmed to its ink, so it needs a mat. */
+:global([data-light=night]) .notesArtwork > button { padding: 14px 18px; border-radius: 14px; background: #fff; }
+:global([data-light=night]) .rayaIdentity img { border-radius: 14px; }
+:global([data-light=night]) .rayaIdentity > span { margin-top: 12px; }

@@ -121,3 +121,10 @@
   .previewCue { top: -5px; left: calc(50% + 84px); width: 48px; height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .thumb, .demoFooter .previewAction { transition: none; } .cards { scroll-behavior: auto; } }
+
+/* Night: a dark stage; the three widget cards stay as they shipped. */
+:global([data-light=night]) .canvas { border-color: #2b4172; background: #16284f; }
+:global([data-light=night]) .canvas .widgetHeader h3 { color: #eef3ff; }
+:global([data-light=night]) :is(.promise, .previewCue) { color: #6fd98f; }
+:global([data-light=night]) .demoFooter .previewAction { border-color: #fff; background: #fff; color: var(--fair-black); }
+:global([data-light=night]) .demoFooter > span { color: #b3c1da; }
