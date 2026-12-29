@@ -114,3 +114,6 @@
   :is(.primary, .secondary, .close):active { transform: none; }
   .notePaper { transition: none; @starting-style { transform: none; opacity: 1; } }
 }
+
+/* On the case studies this link sits on the page itself, which is dark at night. */
+:global([data-light=night]) .caseFooter button { color: #b3c1da; }

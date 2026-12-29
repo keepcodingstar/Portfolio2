@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { isNightHour } from '@/components/nightClock';
 
 const presets = [
   { id: 'dawn', label: 'Dawn', hour: 6.5 },
@@ -59,7 +60,7 @@ export default function SkyEffects() {
       const stars = mix(a[4],b[4]);
       root.style.setProperty('--stars',String(stars));
       root.style.setProperty('--sunset',String(Math.max(0,1-Math.abs(hour-17.75)/1.65)));
-      root.dataset.light = stars > .55 ? 'night' : stars > .23 ? 'dusk' : 'day';
+      root.dataset.light = isNightHour(hour) ? 'night' : stars > .23 ? 'dusk' : 'day';
       if (preset === 'meadow') root.dataset.field = 'meadow';
       else if (root.dataset.light === 'night') root.dataset.field = 'night';
       else if (hour < 7) root.dataset.field = 'dawn';

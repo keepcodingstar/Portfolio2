@@ -123,3 +123,8 @@
   .notes strong { font-size: 17px; }
   .notes p { font-size: 15px; }
 }
+
+/* Night: panels turn dark, reference images keep their white mats. */
+:global([data-light=night]) .evidencePanel { border-color: rgba(190,212,255,.2); background: linear-gradient(125deg, rgba(60,92,160,.36), rgba(34,56,106,.5)); box-shadow: inset 0 1px 0 rgba(214,228,255,.18), 0 18px 45px -38px rgba(0,5,20,.8); }
+:global([data-light=night]) :is(.designQuestion, .collage, .iterationStage, .finalStage) { background: var(--night-panel); border-color: var(--night-edge); }
+:global([data-light=night]) .page .collageHint { border-top-color: var(--night-edge); }

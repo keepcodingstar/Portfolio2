@@ -1,0 +1,52 @@
+/* Night on /work: the homepage's night sky behind the same glass. The case
+   studies carry their own night rules at the foot of their CSS modules. */
+.work-pages { display: contents; }
+
+html[data-light=night]:has(.work-pages) { background: #0b1836; color-scheme: dark; }
+
+[data-light=night] .work-pages {
+  --ink: #f3f6ff;
+  --ink-soft: #c5d1e8;
+  --ink-dim: #a9b8d5;
+  --rule: rgba(190, 212, 255, .24);
+  --ion: #9fb4d8;
+  --ion-700: #dbe7ff;
+  --aurora-teal: #9fb9e6;
+  --glass-rgb: 160 180 222;
+  --glass-alpha: .13;
+  --glass-sat: 1.05;
+  --glass-border: rgba(190, 212, 255, .2);
+  --glass-edge: rgba(214, 228, 255, .26);
+  --glass-shadow: 0 18px 48px -22px rgba(0, 5, 20, .7);
+}
+
+[data-light=night] .work-bg {
+  background:
+    radial-gradient(ellipse 88% 60% at 68% 104%, #3f5f9680, transparent),
+    linear-gradient(#061135, #0f2049 46%, #20376a);
+}
+[data-light=night] .work-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url('/journey/stars.svg') center top / 1120px auto;
+  opacity: .5;
+  mask-image: linear-gradient(#000, transparent 72%);
+}
+/* The bar floats over the cards, so its glass is denser than theirs. */
+[data-light=night] .work-top { --glass-rgb: 34 56 106; --glass-alpha: .74; }
+[data-light=night] .work-top-links a:not(.cta):hover { background: rgba(190, 212, 255, .16); }
+[data-light=night] .work-pages .proj-metric { text-shadow: 0 0 26px rgba(150, 188, 255, .4); }
+
+@media (hover: hover) {
+  [data-light=night] .work-pages a.proj:hover {
+    --glass-alpha: .2;
+    box-shadow: 0 28px 64px -26px rgba(0, 5, 20, .85), inset 0 1px 0 rgba(214, 228, 255, .36);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-light=night] .work-pages .glass { background: #1a2d59; }
+}
+
+/* The veil on the way home is white by day. */
+[data-light=night] .home-transition-cover { background: #0b1836; }

@@ -1535,7 +1535,7 @@ body.preloading .zone-space { overflow-y: clip; }
   [data-field=dawn] .lower-world .zone-ground { --soil: #0a181c; }
   [data-field=sunset] .lower-world .zone-ground { --soil: #130b05; }
   [data-field=twilight] .lower-world .zone-ground { --soil: #0f1419; }
-  [data-field=night] .lower-world .zone-ground { --soil: #030b16; }
+  [data-field=night] :is(.lower-world,.work) .zone-ground { --soil: #030b16; }
 }
 
 /* =================================================================
@@ -1956,13 +1956,13 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 /* The evening field photos have transparent skies. Keep their light intact
    and add contrast only under the lower footer links. */
 .lower-world .colo-k {color:#ffffffb8}
-[data-field=night] .lower-world .gs-grassland {
+[data-field=night] :is(.lower-world,.work) .gs-grassland {
   background-image:url('/footer/field-night.webp');
 }
-[data-field=night] .lower-world .gs-grassland::after {
+[data-field=night] :is(.lower-world,.work) .gs-grassland::after {
   background:linear-gradient(transparent 62%,#00091c80);
 }
-[data-field=night] .lower-world .ground-scape::before {
+[data-field=night] :is(.lower-world,.work) .ground-scape::before {
   content:"";position:absolute;inset:0;
   background:url('/journey/stars.svg') center top/1120px auto;
   opacity:.48;

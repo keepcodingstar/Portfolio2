@@ -230,3 +230,15 @@
 @media (prefers-reduced-motion: reduce) {
   .switch, .switch > span, .visual button img { transition: none; }
 }
+
+/* Night: stages turn dark, campaign artwork keeps its supplied colours. */
+:global([data-light=night]) .page { --econic-green: #6fd98f; }
+:global([data-light=night]) .heroHighlights { background: rgba(150,182,240,.12); }
+:global([data-light=night]) :is(.heroAward, .projectFacts, .phaseSummary, .previewControl, .comparisonGroup + .comparisonGroup) { border-color: var(--night-edge); }
+:global([data-light=night]) :is(.visualLabel, .boardLabel, .stateLabel, .liveLabel, .comparisonColumn > .visualLabel) { color: var(--checkout-muted); }
+:global([data-light=night]) .inlineLink { color: var(--night-accent); text-decoration-color: #5f7fb8; }
+:global([data-light=night]) :is(.awardVisual, .languageVisual, .phaseVisual, .announcementVisual, .previewVisual, .pricingVisual, .cartVisual, .liveVisual, .amodiraVisual, .phaseComparison, .pricingComposition) { background: var(--night-panel); border-color: var(--night-edge); }
+:global([data-light=night]) .switch:focus-visible { outline-color: var(--night-accent); }
+@media (max-width: 760px) {
+  :global([data-light=night]) .page nav[aria-label='Case study sections'] { border-color: rgba(190,212,255,.2); background: rgba(22,39,80,.95); box-shadow: 0 6px 30px rgba(0,5,20,.5); }
+}

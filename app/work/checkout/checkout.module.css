@@ -395,3 +395,46 @@
   .checkoutStudy .resultPair { margin-top: 24px; }
   .checkoutStudy .resultPair p { font-size: 14px; }
 }
+
+/* Night, on the visitor's clock (components/work/WorkNight). Screens and
+   artwork keep their own colours; only the page around them turns dark. */
+:global([data-light=night]) .page {
+  --checkout-ink: #eef3ff;
+  --checkout-muted: #b3c1da;
+  --checkout-rule: rgba(176, 202, 248, .2);
+  --night-panel: #16284f;
+  --night-edge: #2b4172;
+  --night-accent: #a9c8f5;
+  background: linear-gradient(180deg, #061135 0, #13265a 480px, #0f1f48 1100px, #0b1836 1800px);
+}
+:global([data-light=night]) .page::before {
+  background: url('/journey/stars.svg') center top / 1120px auto;
+  opacity: .5;
+  mask-image: linear-gradient(#000, transparent 80%);
+}
+:global([data-light=night]) .page ::selection { background: #3d5f9c; color: #fff; }
+:global([data-light=night]) .page :focus-visible { outline-color: var(--night-accent); }
+:global([data-light=night]) .header { border-color: rgba(190,212,255,.2); background: rgba(22,39,80,.78); box-shadow: inset 0 1px 0 rgba(214,228,255,.2), 0 8px 32px -18px rgba(0,5,20,.7); }
+:global([data-light=night]) .sectionNav a[aria-current] { background: rgba(190,212,255,.2); box-shadow: none; }
+:global([data-light=night]) :is(.headerLinks a:last-child, .skipLink) { color: #0b1836; }
+:global([data-light=night]) .projectNumber { color: #b3c6e6; }
+:global([data-light=night]) .heroFrame { border-color: rgba(190,212,255,.22); background: rgba(150,182,240,.14); box-shadow: 0 22px 65px -40px rgba(0,5,20,.8); }
+:global([data-light=night]) :is(.mediaStage, .screenMat, .beforeStage) { background: var(--night-panel); border-color: var(--night-edge); }
+:global([data-light=night]) .annotationPin { box-shadow: 0 0 0 3px #dfeaf9; }
+:global([data-light=night]) .mentionLink { text-decoration-color: #7f9ccb; }
+:global([data-light=night]) .previewCard { border-color: var(--night-edge); background: #1a2e5a; box-shadow: 0 12px 36px -12px rgba(0,5,20,.8); }
+:global([data-light=night]) .principleCard { border-color: rgba(190,212,255,.2); background: linear-gradient(125deg, rgba(60,92,160,.42), rgba(34,56,106,.5)); box-shadow: inset 0 1px 0 rgba(214,228,255,.2), 0 16px 40px -30px rgba(0,5,20,.8); }
+:global([data-light=night]) .principleCard::before { background: radial-gradient(ellipse at 12% 0, rgba(130,170,240,.2), transparent 70%); }
+:global([data-light=night]) :is(.conceptNote, .explorationGrid .tradeoff) { border-left-color: #4d6ba3; }
+:global([data-light=night]) .lightbox { background: rgba(8,18,44,.98); color: #eef3ff; }
+:global([data-light=night]) .lightbox::backdrop { background: rgba(3,8,24,.7); }
+:global([data-light=night]) .close { border-color: var(--night-edge); background: var(--night-panel); color: #eef3ff; }
+@media (hover: hover) and (pointer: fine) {
+  :global([data-light=night]) .sectionNav a:not([aria-current]):hover { background: rgba(190,212,255,.12); }
+}
+@media (max-width: 600px) {
+  :global([data-light=night]) .sectionNav { border-color: rgba(190,212,255,.2); background: rgba(22,39,80,.95); box-shadow: 0 6px 30px rgba(0,5,20,.5); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :global([data-light=night]) :is(.header, .principleCard) { background: #1a2d59; }
+}
