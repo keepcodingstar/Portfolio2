@@ -2,425 +2,289 @@
 
 import { useEffect, useRef, type CSSProperties } from 'react';
 import * as THREE from 'three';
+import { DOWN, FINAL, NOISE, RESOLVE, TRACE, UP, VERT } from './blackHoleShaders';
+import { liveHole, REST, type HoleView } from './blackHoleView';
 
 /**
- * BlackHoleLaser — the LaserFlow light, bent into a ring around a dark circle.
+ * A black hole with a glowing disc, drawn live. Each pixel follows a ray of
+ * light as gravity bends it, which is what lifts the far side of the disc
+ * into the arch over the hole. See blackHoleShaders.ts for the passes.
  *
- * Reuses LaserFlow's shader machinery (sRGB tone `g`, hash `h21`, value noise,
- * `fbm2`) but works in POLAR space: the glow lives in a band at a fixed radius,
- * so the beam's flowing wisps travel *around* the circle instead of up a line.
- * Inside that band sits a crisp black event horizon; a hot white photon ring
- * hugs its edge. The result reads as an accretion disk of laser-light wrapped
- * around a black hole. Adapts pixel ratio to hold framerate; pauses off-screen.
+ * It composites over the page, draws at 30fps, pauses off screen, and drops
+ * its internal resolution by itself on a slow GPU.
  */
-
-const VERT = `
-precision highp float;
-attribute vec3 position;
-void main(){ gl_Position = vec4(position, 1.0); }
-`;
-
-const FRAG = `
-precision highp float;
-precision highp int;
-
-uniform float iTime;
-uniform sampler2D uStars;
-uniform bool uLensStars;
-uniform vec3  iResolution;
-uniform vec3  uColor;
-uniform float uFade;
-uniform float uFlowTime;
-uniform float uFogTime;
-uniform float uRingRadius;     // ring radius, fraction of screen height
-uniform float uThickness;      // ring band thickness
-uniform float uZoom;           // camera focal length — lower = wider FOV = smaller subject
-uniform float uWispIntensity;  // overall brightness of the light
-uniform float uFlowSpeed;      // how fast the wisps travel around the ring
-uniform float uFogIntensity;   // soft glow/haze around the ring
-
-#define PI 3.14159265359
-#define TWO_PI 6.28318530718
-#define FOG_OCTAVES 4
-
-// --- LaserFlow building blocks (reused) ---
-float g(float x){ return x<=0.00031308 ? 12.92*x : 1.055*pow(x,1.0/2.4)-0.055; }
-float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+34.123); return fract(p.x*p.y); }
-float vnoise(vec2 p){
-  vec2 i=floor(p), f=fract(p);
-  float a=h21(i),b=h21(i+vec2(1,0)),c=h21(i+vec2(0,1)),d=h21(i+vec2(1,1));
-  vec2 u=f*f*(3.0-2.0*f);
-  return mix(mix(a,b,u.x),mix(c,d,u.x),u.y);
-}
-float fbm2(vec2 p){
-  float v=0.0,amp=0.6; mat2 m=mat2(0.86,0.5,-0.5,0.86);
-  for(int i=0;i<FOG_OCTAVES;++i){ v+=amp*vnoise(p); p=m*p*2.03+17.1; amp*=0.52; }
-  return v;
-}
-
-// World-space geometry (units of the Schwarzschild radius).
-#define RS       1.0     // event horizon / photon capture radius
-#define DISK_IN  2.6     // accretion-disk inner edge
-#define DISK_OUT 9.0     // accretion-disk outer edge
-#define STEPS    180     // ray-integration steps
-
-// Emission of the accretion disk at a world-space hit point on the y=0 plane.
-// White-hot inner edge -> laser-color mid -> dark-red rim, dragged into
-// tangential streaks, with relativistic Doppler beaming toward the camera.
-vec3 diskColor(vec3 hit, vec3 ro, float flow){
-  float rr  = length(hit.xz);
-  float t   = clamp((rr - DISK_IN)/(DISK_OUT - DISK_IN), 0.0, 1.0); // 0 inner..1 outer
-  float ang = atan(hit.z, hit.x);
-
-  // tangential streaks: high angular frequency, low radial -> stretched wisps
-  float a   = ang/TWO_PI;
-  // Long tangential filaments. Threshold the noise with smoothstep so the
-  // troughs fall to pure black: that opens visible dark gaps *between* the
-  // light streaks (the separated-rays look of the Gargantua disk) instead of
-  // smearing everything into one solid glowing band.
-  float n1  = fbm2(vec2(a*18.0 - flow,       rr*0.9 + flow*0.2));
-  float n2  = fbm2(vec2(a*40.0 + 5.0 - flow*0.7, rr*0.6));
-  float fil = smoothstep(0.34, 0.92, n1) + 0.45 * smoothstep(0.50, 1.0, n2);
-
-  float heat = pow(1.0 - t, 2.0);                               // hottest inside
-  float edge = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.74, 1.0, t));
-  // Near-zero floor so the inter-streak gaps stay genuinely dark; the filament
-  // gain carries the brightness instead of a constant fill.
-  float bright = edge * (0.015 + 1.6*fil) * (0.4 + 2.3*heat);
-
-  // Interstellar/Gargantua palette: white-hot inner, warm amber-gold mid,
-  // dusty brown outer rim.
-  vec3 hot  = vec3(1.35, 1.22, 1.05);
-  vec3 mid  = uColor;
-  vec3 cool = uColor * vec3(0.46, 0.30, 0.16);
-  vec3 col  = mix(hot, mid,  smoothstep(0.0, 0.28, t));
-  col       = mix(col, cool, smoothstep(0.42, 1.0, t));
-
-  // relativistic Doppler beaming — orbital velocity tangential to the ring,
-  // faster toward the inner edge. Nolan dialed the blue-shift right down to keep
-  // the disk reading gold, so we only beam the brightness, barely the hue.
-  vec3  vdir  = normalize(vec3(-hit.z, 0.0, hit.x));
-  vec3  toCam = normalize(ro - hit);
-  float beta  = 0.46 * sqrt(DISK_IN/max(rr, DISK_IN));
-  float mu    = dot(vdir, toCam);
-  col *= pow(1.0/(1.0 - beta*mu), 3.2);
-  col += col * vec3(0.03,0.05,0.10) * max(mu, 0.0);   // faint blue-shift, approaching side
-
-  return col * bright;
-}
-
-void main(){
-  vec2 frag = gl_FragCoord.xy;
-  vec2 uv = (frag - 0.5*iResolution.xy)/iResolution.y;
-
-  float flow = uFlowTime * uFlowSpeed;
-
-  // camera: near edge-on, looking at the hole (smaller elev = more edge-on)
-  float elev = 0.17;
-  float D    = 23.0;
-  vec3 ro  = vec3(0.0, sin(elev)*D, -cos(elev)*D);
-  vec3 fwd = normalize(-ro);
-  vec3 rgt = normalize(cross(fwd, vec3(0.0,1.0,0.0)));
-  vec3 up  = cross(rgt, fwd);
-  vec3 rd  = normalize(fwd*uZoom + uv.x*rgt + uv.y*up);
-
-  // integrate a light ray, bending it around the hole (GR geodesic term).
-  vec3 pos = ro;
-  vec3 dir = rd;
-  vec3 hvec = cross(pos, dir);
-  float h2 = dot(hvec, hvec);          // conserved angular momentum
-  float dt = 0.185;
-
-  vec3 disk = vec3(0.0);
-  float captured = 0.0;
-  float rmin = 1e9;                               // closest approach to the hole
-
-  for(int i=0;i<STEPS;++i){
-    float r2  = dot(pos, pos);
-    vec3  acc = -1.5 * h2 * pos / pow(r2, 2.5);   // light-bending acceleration
-    vec3  prev = pos;
-    dir += acc*dt;
-    pos += dir*dt;
-
-    float r = length(pos);
-    rmin = min(rmin, r);
-    if(r < RS){ captured = 1.0; break; }          // swallowed by the hole
-
-    // disk-plane crossing -> emissive gas (multiple crossings = lensed arcs)
-    if(prev.y*pos.y < 0.0){
-      float f   = prev.y/(prev.y - pos.y);
-      vec3  hit = mix(prev, pos, f);
-      float rr  = length(hit.xz);
-      if(rr > DISK_IN && rr < DISK_OUT) disk += diskColor(hit, ro, flow);
-    }
-
-    if(r > 30.0 && dot(pos, dir) > 0.0) break;     // escaped to infinity
-  }
-
-  vec3 col = disk;
-
-  // Photon ring: light that grazed the photon sphere (~1.5 RS) and escaped wraps
-  // the shadow in a thin, hot halo — the bright rim hugging the black sphere and
-  // arcing over its top, the signature of the Gargantua look.
-  // Narrow window -> a thin photon rim that hugs the shadow instead of a wide
-  // halo blooming over it, so the dark event horizon reads as a prominent
-  // circle (and stays visible behind the bottom of the ring).
-  float photon = (captured > 0.5) ? 0.0 : (1.0 - smoothstep(0.0, 0.28, abs(rmin - 1.5)));
-  col += vec3(1.20, 1.08, 0.96) * photon * photon * 3.0;
-
-  col *= uWispIntensity * 0.105;
-  col  = vec3(g(col.r), g(col.g), g(col.b));
-  col *= uFade;
-
-  // alpha: the disk + photon-ring glow composite over the page, and the captured
-  // shadow renders as a SOLID black sphere (opaque, no stars showing through) so
-  // the event horizon reads like the Interstellar still.
-  float lum = max(col.r, max(col.g, col.b));
-  float aGlow = clamp(lum * (0.85 + 0.6 * uFogIntensity), 0.0, 1.0);
-  float a   = clamp(max(aGlow, captured * uFade), 0.0, 1.0);
-  // Sample the same background stars through a thin gravitational lens.
-  // The radial mapping stretches them tangentially close to the shadow.
-  // Keep the disk emission and captured rays untouched.
-  if (uLensStars && captured < .5 && a < 1.) {
-    float r = length(uv);
-    float weight = 1. - smoothstep(.235, .40, r);
-    vec2 source = uv * (1. - weight * .197 * .197 / max(.001, r*r));
-    vec2 tile = source * iResolution.y / (iResolution.z * vec2(840.,630.)) + vec2(.33,.64);
-    float star = texture2D(uStars, tile).a * weight * .84;
-    float lens = (1.-a) * weight;
-    vec3 light = vec3(.018,.027,.058) + vec3(.84,.91,1.) * star;
-    col = (col*a + lens*light) / max(.0001, a+lens);
-    a += lens;
-  }
-  // Lens bloom in screen space. A narrow hot rim spills into a much
-  // wider, dimmer halo. The centre stays opaque even under the glare.
-  if (uLensStars) {
-    float radius = length(uv);
-    float edge = abs(radius-.185);
-    float halo = .39*exp(-edge*edge*73.) + .32*exp(-edge*edge*620.);
-    float diskGlow = exp(-pow(abs(uv.y+.026)*18.,2.)-uv.x*uv.x*12.);
-    vec2 knot = uv-vec2(.173,-.027);
-    float glint = exp(-dot(knot,knot)*147.);
-    float bloom = (halo + .28*diskGlow + .42*glint) * uFade;
-    vec3 spill = mix(vec3(.96,.62,.44),vec3(1.,.91,.81),min(1.,bloom));
-    vec3 emitted = min(vec3(1.),col) * a;
-    vec3 lit = emitted + (1.-emitted) * spill * (1.-exp(-bloom));
-    a = max(a,max(lit.r,max(lit.g,lit.b)));
-    col = lit / max(.0001,a);
-  }
-  gl_FragColor = vec4(col, a);
-}
-`;
-
 export interface BlackHoleLaserProps {
   className?: string;
   style?: CSSProperties;
-  dpr?: number;
-  frozen?: boolean;
+  /** Resolution of the ray pass, relative to CSS px. */
+  detail?: number;
+  /** Bend the page's star pattern around the hole. */
   lensStars?: boolean;
-  /** Ring (accretion disk) color — the laser hue. */
+  /** The stage hangs over the top of the page, so skip what no one can see. */
+  atPageTop?: boolean;
+  /** Tint of the disc's amber. */
   color?: string;
-  /** Ring radius as a fraction of screen height. */
-  ringRadius?: number;
-  /** Thickness of the glowing band. */
-  thickness?: number;
-  /** Overall brightness of the light. */
-  wispIntensity?: number;
-  /** How fast the wisps travel around the ring. */
+  brightness?: number;
   flowSpeed?: number;
-  /** Soft glow/haze around the ring. */
-  fogIntensity?: number;
-  /** Camera focal length — lower zooms out (smaller hole + more margin). Default 2.7. */
+  /** Focal length: lower makes the hole smaller. */
   zoom?: number;
 }
 
-const hexToVec3 = (hex: string): [number, number, number] => {
-  let c = hex.trim();
-  if (c[0] === '#') c = c.slice(1);
-  if (c.length === 3) c = c.split('').map(x => x + x).join('');
-  const n = parseInt(c, 16) || 0xffffff;
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-};
+const GLOW_LEVELS = 5;
+const NOISE_SIZE = 512;
+
+function halton(index: number, base: number) {
+  let f = 1, r = 0;
+  for (let i = index; i > 0; i = Math.floor(i / base)) { f /= base; r += f * (i % base); }
+  return r;
+}
 
 export const BlackHoleLaser = ({
   className,
   style,
-  dpr,
-  frozen = false,
+  detail = 0.8,
   lensStars = false,
-  color = '#ff7a1a',
-  ringRadius = 0.26,
-  thickness = 0.05,
-  wispIntensity = 5.0,
-  flowSpeed = 1.0,
-  fogIntensity = 1.0,
+  atPageTop = false,
+  color = '#f0c886',
+  brightness = 1,
+  flowSpeed = 1,
   zoom = 2.7,
 }: BlackHoleLaserProps) => {
   const mountRef = useRef<HTMLDivElement>(null);
-  const uniformsRef = useRef<Record<string, THREE.IUniform> | null>(null);
-  const dprRef = useRef(1);
-  const pausedRef = useRef(false);
-  const inViewRef = useRef(true);
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
-
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Leave the static ring visible on devices without WebGL2.
+    // Without WebGL2 the stage keeps its static CSS ring.
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: false,
-        alpha: true,                 // composite over the starfield — no black box
-        premultipliedAlpha: false,
-        depth: false,
-        stencil: false,
-        powerPreference: 'high-performance',
+        antialias: false, alpha: true, depth: false, stencil: false, powerPreference: 'high-performance',
       });
     } catch { return; }
-    // Fixed pixel ratio, chosen once. We deliberately do NOT scale this at
-    // runtime: reallocating the backing store flashes the canvas for a frame,
-    // and a settling up/down ramp reads as repeated startup flicker.
-    dprRef.current = Math.min(dpr ?? (window.devicePixelRatio || 1), 1.75);
-    renderer.setPixelRatio(dprRef.current);
-    renderer.setClearColor(0x000000, 0);
+    renderer.autoClear = false;
     renderer.debug.checkShaderErrors = false; // the log read stalls the GPU
+    const pageDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    renderer.setPixelRatio(pageDpr);
     const canvas = renderer.domElement;
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.display = 'block';
+    canvas.style.cssText = 'width:100%;height:100%;display:block';
     mount.appendChild(canvas);
 
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-
-    const [cr, cg, cb] = hexToVec3(color);
-    const stars = lensStars ? new THREE.TextureLoader().load('/journey/stars.svg') : null;
-    if (stars) stars.wrapS = stars.wrapT = THREE.RepeatWrapping;
-    const uniforms = {
-      uStars: { value: stars },
-      uLensStars: { value: lensStars },
-      iTime: { value: 0 },
-      iResolution: { value: new THREE.Vector3(1, 1, 1) },
-      uColor: { value: new THREE.Vector3(cr, cg, cb) },
-      uFade: { value: 1 },
-      uFlowTime: { value: 0 },
-      uFogTime: { value: 0 },
-      uRingRadius: { value: ringRadius },
-      uThickness: { value: thickness },
-      uWispIntensity: { value: wispIntensity },
-      uFlowSpeed: { value: flowSpeed },
-      uFogIntensity: { value: fogIntensity },
-      uZoom: { value: zoom },
-    };
-    uniformsRef.current = uniforms;
-
-    const material = new THREE.RawShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: FRAG,
-      uniforms,
-      depthTest: false,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(geometry);
     mesh.frustumCulled = false;
     scene.add(mesh);
 
-    const setSize = () => {
-      const w = mount.clientWidth || 1;
-      const h = mount.clientHeight || 1;
-      const pr = dprRef.current;
-      renderer.setPixelRatio(pr);
-      renderer.setSize(w, h, false);
-      uniforms.iResolution.value.set(w * pr, h * pr, pr);
+    const materials: THREE.RawShaderMaterial[] = [];
+    const pass = <T extends Record<string, THREE.IUniform>>(fragmentShader: string, uniforms: T) => {
+      const material = new THREE.RawShaderMaterial({
+        glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader, uniforms,
+        depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      });
+      materials.push(material);
+      return {
+        uniforms,
+        draw(target: THREE.WebGLRenderTarget | null) {
+          mesh.material = material;
+          renderer.setRenderTarget(target);
+          renderer.render(scene, camera);
+        },
+      };
     };
+    const target = (options: THREE.RenderTargetOptions = {}) => new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...options,
+    });
+    const v2 = () => ({ value: new THREE.Vector2() });
+
+    const noise = target({
+      type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+      wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping,
+    });
+    noise.setSize(NOISE_SIZE, NOISE_SIZE);
+    pass(NOISE, { uSize: { value: NOISE_SIZE } }).draw(noise);
+
+    const traced = target();
+    const history = [target(), target()];
+    const glow = Array.from({ length: GLOW_LEVELS }, () => target());
+    const glowUp = Array.from({ length: GLOW_LEVELS - 1 }, () => target());
+
+    const stars = lensStars ? new THREE.TextureLoader().load('/journey/stars.svg') : null;
+    if (stars) stars.wrapS = stars.wrapT = THREE.RepeatWrapping;
+    const tint = new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace);
+
+    const trace = pass(TRACE, {
+      uCenter: v2(), uScale: { value: 1 }, uRoll: v2(), uJitter: v2(),
+      uEye: { value: new THREE.Vector3() }, uFocal: { value: zoom }, uLook: v2(),
+      uTime: { value: 40 }, uGain: { value: 1 }, uSky: { value: 0 }, uAbove: { value: new THREE.Vector3(0, 0, 1) },
+      uTint: { value: new THREE.Vector3(tint.r, tint.g, tint.b) },
+      uNoise: { value: noise.texture }, uNoiseSize: { value: NOISE_SIZE },
+    });
+    const resolve = pass(RESOLVE, { uNow: { value: traced.texture }, uPast: { value: history[0].texture }, uBlend: { value: 1 } });
+    const down = pass(DOWN, { uSrc: { value: traced.texture }, uTexel: v2(), uSize: v2() });
+    const up = pass(UP, { uSrc: { value: traced.texture }, uBase: { value: traced.texture }, uTexel: v2(), uSize: v2() });
+    const final = pass(FINAL, {
+      uTrace: { value: traced.texture }, uGlow: { value: traced.texture }, uStars: { value: stars },
+      uSize: v2(), uCenter: v2(), uDpr: { value: pageDpr }, uFade: { value: 1 },
+      uLens: { value: 0 }, uBloom: { value: 0 }, uEdge: { value: 1 },
+    });
+
+    const above = new THREE.Vector3(0, 0, 1);
+    let width = 1, height = 1;
+    let quality = detail;   // lowered below if frames come in late
+    let frames = 0;         // since the history was last thrown away
+    let flip = 0;
+    let view: HoleView | null = null;
+
+    const setSize = () => {
+      width = mount.clientWidth || 1;
+      height = mount.clientHeight || 1;
+      renderer.setSize(width, height, false);
+      const w = Math.max(2, Math.round(width * quality));
+      const h = Math.max(2, Math.round(height * quality));
+      traced.setSize(w, h);
+      history.forEach(t => t.setSize(w, h));
+      glow.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
+      glowUp.forEach((t, i) => t.setSize(glow[i].width, glow[i].height));
+      frames = 0;
+      if (atPageTop && mount.parentElement) {
+        const m = new DOMMatrixReadOnly(getComputedStyle(mount.parentElement).transform);
+        const tilt = Math.atan2(m.b, m.a);
+        // A little is kept past the edge, for the glow it spills onto the page.
+        above.set(-Math.sin(tilt), Math.cos(tilt), (m.f + height / 2) / height + 0.04);
+      }
+    };
+
+    const draw = () => {
+      const v: HoleView = view ?? { ...REST, x: width / 2, y: height / 2, scale: height, roll: 0, focal: zoom };
+      const u = trace.uniforms;
+      const sx = traced.width / width;
+      u.uCenter.value.set(v.x * sx, (height - v.y) * (traced.height / height));
+      u.uScale.value = v.scale * sx;
+      u.uRoll.value.set(Math.cos(v.roll), Math.sin(v.roll));
+      u.uEye.value.set(v.distance, v.height, v.orbit);
+      u.uFocal.value = v.focal;
+      u.uLook.value.set(Math.cos(v.look), Math.sin(v.look));
+      u.uSky.value = v.sky;
+      if (view) u.uAbove.value.set(0, 0, 1);
+      else u.uAbove.value.copy(above);
+      u.uGain.value = v.gain * brightness;
+      const n = frames % 8 + 1;
+      u.uJitter.value.set(halton(n, 2) - 0.5, halton(n, 3) - 0.5);
+      trace.draw(traced);
+
+      resolve.uniforms.uPast.value = history[flip].texture;
+      // A moving camera can lean on little of the last frame.
+      resolve.uniforms.uBlend.value = Math.max(1 / (frames + 1), view ? 0.7 : 0.12);
+      flip ^= 1;
+      resolve.draw(history[flip]);
+      frames++;
+
+      let src = history[flip];
+      for (const level of glow) {
+        down.uniforms.uSrc.value = src.texture;
+        down.uniforms.uTexel.value.set(0.5 / src.width, 0.5 / src.height);
+        down.uniforms.uSize.value.set(level.width, level.height);
+        down.draw(level);
+        src = level;
+      }
+      for (let i = GLOW_LEVELS - 2; i >= 0; i--) {
+        up.uniforms.uSrc.value = src.texture;
+        up.uniforms.uBase.value = glow[i].texture;
+        up.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
+        up.uniforms.uSize.value.set(glowUp[i].width, glowUp[i].height);
+        up.draw(glowUp[i]);
+        src = glowUp[i];
+      }
+
+      const f = final.uniforms;
+      f.uTrace.value = history[flip].texture;
+      f.uGlow.value = src.texture;
+      f.uSize.value.set(canvas.width, canvas.height);
+      f.uCenter.value.set(canvas.width / 2, canvas.height / 2);
+      f.uLens.value = stars && !view ? 1 : 0;
+      f.uBloom.value = 0.16;
+      f.uEdge.value = view ? 0 : 1;
+      final.draw(null);
+    };
+
     setSize();
-    renderer.render(scene, camera); // guarantee a first painted frame immediately
+    draw(); // a first painted frame straight away
 
     let resizeRaf = 0;
-    const onResize = () => {
-      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(resizeRaf);
       resizeRaf = requestAnimationFrame(() => {
+        if (mount.clientWidth === width && mount.clientHeight === height) return;
         setSize();
-        if (frozen) renderer.render(scene, camera);
+        draw();
       });
-    };
-    const ro = new ResizeObserver(onResize);
+    });
     ro.observe(mount);
 
-    const io = new IntersectionObserver(
-      e => { inViewRef.current = e[0]?.isIntersecting ?? true; },
-      { threshold: 0 }
-    );
+    let inView = true;
+    const io = new IntersectionObserver(e => { inView = e[e.length - 1]?.isIntersecting ?? true; });
     io.observe(mount);
 
-    const onVis = () => { pausedRef.current = document.hidden; };
-    document.addEventListener('visibilitychange', onVis, { passive: true });
-
-    const clock = new THREE.Clock();
-    let fade = 1;
-    let raf = 0;
-    // The disk is a slow ambient swirl, so re-raymarching it at the full display
-    // rate is wasted work. Cap the heavy shader at ~30fps: real elapsed time still
-    // drives the motion (so its speed is unchanged) — we just draw half as many
-    // frames, roughly halving GPU cost with no visible change at this flow speed.
-    // Scrolling stays smooth regardless; the compositor moves the last frame.
-    const minFrameMs = 1000 / 30;
-    let lastDraw = -Infinity;
-
+    // The disc moves slowly, so 30fps is enough; scrolling stays smooth
+    // because the compositor moves the last frame.
+    let raf = 0, lastDraw = 0, lastTick = 0, late = 0, ticks = 0;
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
-      if (pausedRef.current || !inViewRef.current) return;
-      if (now - lastDraw < minFrameMs) return;
-      lastDraw = now;
-
-      const dt = clock.getDelta();
-      uniforms.iTime.value = clock.elapsedTime;
-
-      const cdt = Math.min(0.05, Math.max(0.001, dt));
-      if (!reduceMotion) {
-        uniforms.uFlowTime.value += cdt;
-        uniforms.uFogTime.value += cdt;
+      const tick = now - lastTick;
+      lastTick = now;
+      if (view || document.hidden || !inView) { ticks = late = 0; return; }
+      if (tick < 200 && ++ticks > 20) {
+        if (tick > 30) late++;
+        if (ticks >= 80) {
+          // Resizing the ray pass never touches the canvas, so nothing flashes.
+          if (late > 30 && quality > 0.45) { quality = Math.max(0.45, quality * 0.8); setSize(); }
+          ticks = late = 0;
+        }
       }
-      fade = Math.min(1, fade + cdt / 1.0);
-      uniforms.uFade.value = fade;
-
-      renderer.render(scene, camera);
+      if (now - lastDraw < 1000 / 30 - 2) return;
+      const dt = Math.min(0.05, (now - lastDraw) / 1000);
+      lastDraw = now;
+      if (!reduceMotion) trace.uniforms.uTime.value += dt * flowSpeed;
+      else if (frames > 24) return; // settled; nothing moves
+      draw();
     };
-    if (!frozen) raf = requestAnimationFrame(animate);
+    raf = requestAnimationFrame(animate);
+
+    let lastView = 0;
+    const handle = {
+      focal: zoom,
+      setView(next: HoleView | null) {
+        const changed = !view !== !next;
+        view = next;
+        if (changed && (mount.clientWidth !== width || mount.clientHeight !== height)) setSize();
+        const now = performance.now();
+        if (!changed) trace.uniforms.uTime.value += Math.min(0.05, (now - lastView) / 1000) * flowSpeed;
+        lastView = now;
+        draw();
+      },
+    };
+    liveHole.current = handle;
 
     return () => {
+      if (liveHole.current === handle) liveHole.current = null;
       cancelAnimationFrame(raf);
-      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      cancelAnimationFrame(resizeRaf);
       ro.disconnect();
       io.disconnect();
-      document.removeEventListener('visibilitychange', onVis);
       stars?.dispose();
+      [noise, traced, ...history, ...glow, ...glowUp].forEach(t => t.dispose());
+      materials.forEach(m => m.dispose());
       geometry.dispose();
-      material.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
-      if (mount.contains(canvas)) mount.removeChild(canvas);
+      canvas.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dpr, frozen, lensStars]);
-
-  useEffect(() => {
-    const u = uniformsRef.current;
-    if (!u) return;
-    const [cr, cg, cb] = hexToVec3(color);
-    (u.uColor.value as THREE.Vector3).set(cr, cg, cb);
-    u.uRingRadius.value = ringRadius;
-    u.uThickness.value = thickness;
-    u.uWispIntensity.value = wispIntensity;
-    u.uFlowSpeed.value = flowSpeed;
-    u.uFogIntensity.value = fogIntensity;
-    u.uZoom.value = zoom;
-  }, [color, ringRadius, thickness, wispIntensity, flowSpeed, fogIntensity, zoom]);
+  }, [detail, lensStars, atPageTop, color, brightness, flowSpeed, zoom]);
 
   return (
     <div

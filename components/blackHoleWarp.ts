@@ -1,5 +1,8 @@
 import { gsap } from 'gsap';
 import * as THREE from 'three';
+import { fallView, liveHole, REST, type HoleView } from './blackHoleView';
+
+const FALL_SECONDS = 4.8;
 
 /**
  * runWarp — the "reality torn into the black hole" transition.
@@ -7,9 +10,9 @@ import * as THREE from 'three';
  * Instead of CSS-transforming the live page (which just spins a rectangle), we
  * use a prepared apex image as a texture and feed it to a WebGL shader that
  * actually distorts those pixels: a swirling vortex + radial in-fall toward the
- * hole point, chromatic-aberration fringing, and a growing event horizon with a
- * hot accretion rim. When the collapse finishes we fade to black and navigate
- * to the AI and product engineering portfolio.
+ * hole point with chromatic-aberration fringing. Above it the live black hole's
+ * camera flies over the disc and into the hole (see blackHoleView.ts), then we
+ * fade to black and navigate.
  *
  * holeX / holeY are the hole's centre in viewport (CSS-px) coordinates; they may
  * be negative when the hole bleeds above the top edge, which is fine — the
@@ -170,7 +173,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     window.clearTimeout(navigationTimeout);
     window.location.assign(destination);
   };
-  navigationTimeout = window.setTimeout(navigate, 7500);
+  navigationTimeout = window.setTimeout(navigate, 11000);
   let restoreStage = () => {};
   // A browser Back traversal can restore the previous document from its cache.
   // Remove the departure veil and restore the black hole when that happens.
@@ -207,29 +210,36 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     return;
   }
 
-  // Pin the actual BlackHoleLaser on top of the shader so the effect reads as
-  // content being drawn INTO the hole (rather than a shader-drawn black disk
-  // eating the frame). z-index stack:
-  //   veil (2147483647)  ← final black for navigation
-  //   bh-stage pinned    (2147483646)  ← the real hole graphic, crisp on top
-  //   shader overlay     (2147483645)  ← the warping snapshot, behind
+  // The live black hole takes over the whole screen, above the page snapshot,
+  // and its camera flies in. Its first frame matches the page exactly. It moves
+  // out to <html> because its section is its own stacking context.
   const bhStage = document.querySelector<HTMLElement>('.bh-stage');
-  if (bhStage) {
+  const live = liveHole.current;
+  let fall: ((t: number) => HoleView) | undefined;
+  if (bhStage && live) {
+    const tilt = new DOMMatrixReadOnly(getComputedStyle(bhStage).transform);
+    const start: HoleView = {
+      ...REST, x: holeX, y: holeY, scale: bhStage.offsetHeight,
+      roll: -Math.atan2(tilt.b, tilt.a), focal: live.focal,
+    };
     const originalStyle = bhStage.getAttribute('style');
+    const home = document.createComment('black hole');
+    bhStage.before(home);
+    html.appendChild(bhStage);
+    bhStage.style.cssText =
+      'position:fixed;inset:0;width:100%;height:100%;transform:none;pointer-events:none;z-index:2147483646';
     restoreStage = () => {
       if (originalStyle === null) bhStage.removeAttribute('style');
       else bhStage.setAttribute('style', originalStyle);
+      home.replaceWith(bhStage);
+      live.setView(null);
     };
-    bhStage.style.position = 'fixed';
-    bhStage.style.zIndex = '2147483646';
-    bhStage.style.pointerEvents = 'none';
-    // Once the page has been swallowed, the hole collapses into itself.
-    const core = bhStage.firstElementChild as HTMLElement | null;
-    if (core) {
-      const restorePosition = restoreStage;
-      restoreStage = () => { gsap.killTweensOf(core); gsap.set(core, { clearProps: 'transform,opacity' }); restorePosition(); };
-      gsap.to(core, { scale: 0, rotate: 160, opacity: .4, transformOrigin: '50% 50%', duration: 1.05, delay: 1.0, ease: 'power3.in' });
-    }
+    fall = t => {
+      const view = fallView(start, t, W, H);
+      live.setView(view);
+      return view;
+    };
+    fall(0);
   }
 
   const overlay = document.createElement('div');
@@ -247,7 +257,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
 
   // Upload the prepared image to the shader texture on the first render.
   const tex = new THREE.Texture(source);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  // No colour conversion: the shader writes the image's own values straight out.
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
@@ -284,19 +294,34 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     renderer.forceContextLoss();
   };
 
+  const finish = () => {
+    gsap
+      .timeline({ onComplete: () => { cleanup(); navigate(); } })
+      .to(veil, { opacity: 1, duration: 0.28, ease: 'power2.in' })
+      .to({}, { duration: 1 }); // hold on black for a beat before the reload
+  };
+
+  // The page streams into the hole while the camera sets off after it.
   gsap.to(uniforms.uProgress, {
     value: 1,
     duration: 1.7,
     ease: 'power3.in',
     onUpdate: draw,
-    onComplete: () => {
-      // Collapse to black, matching the engineering destination's space theme.
-      gsap
-        .timeline({ onComplete: () => { cleanup(); navigate(); } })
-        .to(veil, { opacity: 1, duration: 0.28, ease: 'power2.in' })
-        .to({}, { duration: 1 }); // hold on black for a beat before the reload
-    },
+    onComplete: fall ? undefined : finish,
   });
+  if (fall) {
+    const flight = { t: 0 };
+    gsap.to(flight, {
+      t: 1,
+      duration: FALL_SECONDS,
+      ease: 'none',
+      onUpdate: () => {
+        const view = fall(flight.t);
+        uniforms.uHole.value.set(view.x / W, 1 - view.y / H);
+      },
+      onComplete: finish,
+    });
+  }
 }
 
 // Reuse the portfolio's radial collapse without its old reload or white flash.

@@ -43,6 +43,15 @@ npm run build                     # stop the dev server first (shared .next)
 - Phone portrait (< 700 px) has its own art direction (`phone` values).
   Tablet portrait reuses the desktop values with a 44vw step.
 
+## The black hole
+
+- `BlackHoleLaser.tsx` runs the passes in `blackHoleShaders.ts` (ray-bent disc,
+  frame blending, glow). `detail` is the ray pass resolution; it lowers itself on
+  slow GPUs. Pixels above the page's top edge are skipped (`atPageTop`).
+- Clicking the tape (`blackHoleWarp.ts`) hands the same canvas a camera path,
+  `fallView` in `blackHoleView.ts`. Its first frame must match the page's view.
+- It is our own take on a colleague's black hole. Don't copy their code or images.
+
 ## Shuttle flight (must be preserved)
 
 `createFlightPath` in `flightPath.ts` owns a state machine: READY →
@@ -65,7 +74,7 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
 - 2026-12-20: Project highlights, Side projects and Off the clock chapters removed; the
   Off the clock 3D toys are scattered through other chapters. Loose edge photos
   removed. Moon is static and sits on the left. The shuttle eases a short way away from a cursor that touches it and stays there (no chase, no return).
-- 2026-12-20: Performance. The black hole renders at dpr .62; the hero clouds
+- 2026-12-20: Performance. The hero clouds
   stop their render loop when no cloud is in frame; the warp and black-hole
   code load lazily; the story paints on the GSAP ticker right after Lenis;
   Clarity loads after the page is idle.

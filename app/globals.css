@@ -2256,6 +2256,8 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   .bh-note__arrow {width:11vw;margin-right:6vw}
   .bh-eyebrow {display:none}
 }
+/* On phones the disc reaches the old spot, and red on gold can't be read. */
+@media(max-width:699px) and (orientation:portrait) {#zone-blackhole .bh-note {top:20lvh}}
 .bh-tape {justify-content:center}
 .bh-tape__text {text-align:center}
 .bh-tape__text {font-size:clamp(9px,.88vw,16px);mix-blend-mode:normal;background:#171408;color:#ffda48;line-height:1.45}
