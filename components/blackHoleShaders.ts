@@ -108,7 +108,7 @@ vec2 threads(float r, float ang, float lift, float out_){
     float age = fract(clock), born = floor(clock);
     float w = 1.0 - abs(2.0*age - 1.0);
     float wound = (omega * (age + 0.35) * LIFE) / (2.0*PI);
-    float a = turn - wound;
+    float a = turn + wound; // the gas comes towards us on the left
     vec2 seed = vec2(0.37*born + 0.51*float(k), 0.73*born + 0.29*float(k));
     vec4 n1 = noiseAt(vec2(a,     lr*1.7  + lift*0.02) + seed,    1.7, out_);
     vec4 n2 = noiseAt(vec2(a*2.0, lr*5.6  + lift*0.05) + seed.yx, 5.6, out_);
@@ -173,7 +173,7 @@ void crossDisc(vec3 hit, vec3 dir, float foot, inout vec3 light, inout float thr
     // Motion and gravity shift the light: the side coming at us is hotter
     // and brighter, the far side redder and dimmer.
     float beta = min(sqrt(0.5 / (r - 1.0)), 0.62);
-    vec3 vel = vec3(-p.z, 0.0, p.x) / r;
+    vec3 vel = vec3(p.z, 0.0, -p.x) / r;
     float g = sqrt((1.0 - 1.0/r) * (1.0 - beta*beta)) / (1.0 + beta*dot(vel, dir));
     float heat = pow(DISK_IN / r, 0.85);
     // The far side dims only gently, so it still reads as lit from within.
@@ -329,7 +329,7 @@ void main(){
   // The hair-thin ring of light that has circled the hole.
   float w = max(0.014, 0.7*pixel*D);
   float off = (b - 2.63) / w;
-  float side1 = 0.62 + 0.38*uv.x/(abs(uv.x) + 0.05);
+  float side1 = 0.62 - 0.38*uv.x/(abs(uv.x) + 0.05);
   // Only for rays aimed inwards; looking back out, the same path isn't lensed.
   if (along < 0.0 || D < 1.5) light += through * vec3(1.0,0.80,0.56) * exp(-off*off) * side1 * 0.75 * min(1.0, 0.03/w) * smoothstep(1.4, 3.0, D);
 
