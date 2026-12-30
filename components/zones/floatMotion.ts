@@ -1,4 +1,4 @@
-import { infall, infallAt, infallClock, infallPull } from './infall';
+import { infall, infallAt, infallClock, infallPace, infallPull } from './infall';
 import { makeStudio, type ModelName } from './storyObjects';
 
 const clamp=(v:number,min:number,max:number)=>Math.min(max,Math.max(min,v));
@@ -66,18 +66,18 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
       if(!motion.matches){hide();return true;}
       const speed=Math.hypot(vx,vy)||1;
       const path=infall(sx,sy,vx/speed,vy/speed,side,2.6,horizon.offsetHeight*.15);
+      const pace=infallPace(path,Math.hypot(vx,vy)*1000,1.3);
       const frames=Array.from({length:41},(_,i)=>{
-        const w=Math.min(1,infallClock(i/40));
+        const w=Math.min(1,infallClock(i/40,pace));
         const at=infallAt(path,w),pull=infallPull(path,w);
         const near=at.r/path.dark+Math.max(0,1-4*w); // colour eases in too
         // Stretch along the path, whatever way up the object is.
         const turn=pull.angle-Math.PI/2;
-        const size=clamp(near/1.4,0,1);
         return {
           transform:'translate3d('+(cx+at.x)+'px,'+(cy+at.y)+'px,0) rotate('+turn+'rad) scale('+
-            size*pull.thin+','+(.35+.65*size)*pull.long+') rotate('+(spin-turn+side*1.2*w*w)+'rad)',
-          filter:'sepia('+clamp(2-near,0,1)+') saturate('+(1+2*clamp(2-near,0,1))+') hue-rotate('+(-22*clamp(2-near,0,1))+'deg) brightness('+clamp((near-.7)*2,0,1)+')',
-          opacity:clamp((near-.6)*3,0,1),
+            pull.size*pull.thin+','+pull.size*pull.long+') rotate('+(spin-turn+side*1.2*w*w)+'rad)',
+          filter:'sepia('+clamp(2-near,0,1)+') saturate('+(1+2*clamp(2-near,0,1))+') hue-rotate('+(-22*clamp(2-near,0,1))+'deg) brightness('+clamp((near-.74)*4,0,1)+')',
+          opacity:clamp((near-.74)*6,0,1),
         };
       });
       const warp=node.animate(frames,{duration:1300,easing:'linear'});

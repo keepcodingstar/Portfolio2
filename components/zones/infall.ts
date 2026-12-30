@@ -33,17 +33,35 @@ export function infallAt(f: Infall, w: number) {
   return { x: r*Math.cos(a), y: r*Math.sin(a), r };
 }
 
-/** Direction and stretch at w. Things grow longer along the path, thinner across it. */
+/**
+ * How big things look at a distance r: smaller all the way in, as if they were
+ * going away from you, and down to nothing just inside the dark.
+ */
+export function infallSize(f: Infall, r: number) {
+  const end = .75*f.dark;
+  return Math.max(0, Math.min(1, (r-end)/(f.r0-end)))**1.5;
+}
+
+/** Direction, size and stretch at w. Things grow longer along the path, thinner across it. */
 export function infallPull(f: Infall, w: number) {
   const e = .004, at = Math.min(w, .985);
   const p = infallAt(f, at-e), q = infallAt(f, at+e);
   const speed = Math.hypot(q.x-p.x, q.y-p.y)/(2*e);
   const gain = Math.max(1, speed/f.v0);
-  return { angle: Math.atan2(q.y-p.y, q.x-p.x), speed, long: gain**.55, thin: gain**-.45 };
+  return { angle: Math.atan2(q.y-p.y, q.x-p.x), speed, size: infallSize(f, infallAt(f, w).r),
+    long: gain**.55, thin: gain**-.45 };
 }
 
-/** Time to w: a slow start, then the fall takes over. Ends once the tail is in. */
-export const infallClock = (t: number) => 1.3*(.3*t + .7*t*t);
+/**
+ * Time to w, t from 0 to 1. "pace" is the share of the way covered at the speed
+ * it came in with; the rest is the fall speeding it up. Ends once the tail is in,
+ * or sooner for something that came in fast.
+ */
+export const infallClock = (t: number, pace: number) => 1.3*(pace*t + Math.max(.45, 1-pace)*t*t);
+
+/** The pace that carries on at this speed (px/s) when the fall lasts "seconds". Never a standstill. */
+export const infallPace = (f: Infall, speed: number, seconds: number) =>
+  Math.max(.42, Math.min(1.6, speed*seconds/(1.3*f.v0)));
 
 // The same path for vertex shaders, so an object bends along it point by point.
 export const INFALL_GLSL = `
@@ -57,6 +75,10 @@ vec2 fallAt(float w){
   return uFall.x*sqrt(max(0.0, 1.0-w))*vec2(cos(a), sin(a));
 }
 vec2 fallWay(float w){ w = min(w, 0.985); return fallAt(w+0.004) - fallAt(w-0.004); }
+float fallSize(float r){
+  float end = 0.75*uHole.z;
+  return pow(clamp((r - end)/(uFall.x - end), 0.0, 1.0), 1.5);
+}
 // body: x across, y along (nose up), in model units
 vec2 infall(vec2 body){
   vec2 px = body*uBody.z;
@@ -64,7 +86,7 @@ vec2 infall(vec2 body){
   vec2 rigid = fallAt(uBody.x) + way*px.y + vec2(way.y, -way.x)*px.x;
   float w = uBody.x + px.y*uBody.y;
   vec2 p = fallAt(w), go = fallWay(w);
-  float thin = pow(max(1.0, length(go)/(0.008*uV0)), -0.45) * smoothstep(0.0, 0.8*uHole.z, length(p));
+  float thin = pow(max(1.0, length(go)/(0.008*uV0)), -0.45) * fallSize(length(p));
   go = normalize(go);
   vec2 at = mix(rigid, p + vec2(go.y, -go.x)*px.x*thin, uBody.w);
   vHole = length(at)/uHole.z + 2.0*(1.0 - uBody.w); // colour eases in with the bend

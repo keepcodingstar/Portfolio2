@@ -67,6 +67,8 @@ npm run build                     # stop the dev server first (shared .next)
   vertex shader), toys thrown at the hole (`capture` in `floatMotion.ts`). It starts in the object's own direction,
   curls the way the disc spins, stretches along the path, reddens, then goes dark. The clicked page
   does the same in `blackHoleWarp.ts`. Don't scale or spin things separately from that path.
+  Sameer wants things to shrink to nothing on the way in (`infallSize`) and never pause: the shuttle keeps its
+  speed when caught (`infallPace`), and glides in by itself if the reader stops scrolling nearby (`creep`).
 - It is our own take on a colleague's black hole. Don't copy their code or images.
 
 ## Shuttle flight (must be preserved)

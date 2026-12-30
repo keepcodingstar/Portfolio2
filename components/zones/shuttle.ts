@@ -147,7 +147,7 @@ function tidalField() {
       shader.fragmentShader = 'varying float vHole;\n' + shader.fragmentShader.replace('#include <dithering_fragment>', `
         #include <dithering_fragment>
         float cool = 1.0 - smoothstep(1.0, 2.1, vHole);
-        float seen = smoothstep(0.72, 1.12, vHole);
+        float seen = smoothstep(0.74, 0.92, vHole);
         gl_FragColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.42, 0.13), cool) * seen;
         gl_FragColor.a *= seen;
       `);
@@ -155,10 +155,10 @@ function tidalField() {
   }
   function update(dive: Dive) {
     const { path, phase, scale, width, height } = dive;
-    const w = infallClock(phase), pull = infallPull(path, w);
+    const w = infallClock(phase, dive.pace), pull = infallPull(path, w);
     uniforms.uFalling.value = 1;
     uniforms.uFall.value.set(path.r0, path.a0, path.lead, path.swirl);
-    uniforms.uBody.value.set(w, pull.long/pull.speed, scale, ease(phase,0,.3));
+    uniforms.uBody.value.set(w, pull.size*pull.long/pull.speed, scale, ease(phase,0,.3));
     uniforms.uHole.value.set(dive.x-width/2, height/2-dive.y, path.dark);
     uniforms.uV0.value = path.v0;
   }
@@ -167,7 +167,7 @@ function tidalField() {
 
 /** The fall into the hole. The canvas covers the whole layer while it lasts. */
 export type Dive = {
-  path: Infall; phase: number;
+  path: Infall; phase: number; pace: number;
   /** px per model unit at the moment it was caught. */
   scale: number;
   /** The layer's size and the hole's centre in it, px. */

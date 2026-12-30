@@ -33,6 +33,9 @@ function failedPass(seconds: number, startY: number) {
 
 // A page can rewind. Staging, touchdown and the event horizon cannot.
 // Only this controller owns the clocks. Rendering never drives transitions.
+/** How long the fall into the hole lasts. */
+export const FALL_SECONDS = 2;
+
 export function createFlightPath() {
   let state: FlightState = 'READY';
   let altitude = 0, extreme = 0, turn = 0, velocity = 0, previous = 0;
@@ -128,12 +131,12 @@ export function createFlightPath() {
     } else if (state !== 'GROUNDED') {
       if (state !== 'CONSUMED' && !landing && capture >= .84) {
         state = 'CONSUMED';
-        plunge = now;
+        plunge = now-dt; // already moving in the frame it is caught
       }
       if (state === 'CONSUMED') {
         // Leaving mid-warp finishes the shot, even on an immediate revisit.
         if (still || capture < .55) plunge = -Infinity;
-        phase = clamp((now-plunge)/2300);
+        phase = clamp((now-plunge)/(FALL_SECONDS*1000));
         turn = 0;
         altitude = target;
         moving = phase < 1;
@@ -300,11 +303,13 @@ export function createStoryGlide() {
 // a quadratic curve and point the nose along its tangent through the warp.
 export function portalPass(x: number, y: number, bank: number, phone: boolean,
   aspect: number, holeY: number, approach: number, dive: number) {
-  // Wait well below the rim, so the pull has room to be seen.
+  // Head for a point well below the rim, so the pull has room to be seen.
   const dx = (phone ? 55 : 52) - x;
   const dy = holeY + (phone ? .27 : .30) - y;
-  const startX = x + dx*ease(approach);
-  const startY = y + dy*ease(approach);
+  // Keep moving at the end of the approach: the fall takes over at speed.
+  const near = approach*(.45+.55*approach);
+  const startX = x + dx*near;
+  const startY = y + dy*near;
   const span = 50 - startX;
   const rise = startY - holeY;
   const aim = Math.atan2(span*aspect*(1.12-.24*dive)/100, rise*(.85+.30*dive)) * 180/Math.PI;

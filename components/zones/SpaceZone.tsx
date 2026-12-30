@@ -25,8 +25,8 @@ import bookStyles from './Sketchbook.module.css';
 import { flyPrint } from './paperFlight';
 import type { ModelName } from './storyObjects';
 import type { FlightPose } from './shuttle';
-import { infall, type Infall } from './infall';
-import { createFlightPath, createStoryGlide, orbitalTrack, portalPass, returnPass, type TrackPose } from './flightPath';
+import { infall, infallPace, type Infall } from './infall';
+import { FALL_SECONDS, createFlightPath, createStoryGlide, orbitalTrack, portalPass, returnPass, type TrackPose } from './flightPath';
 import LinkedInCarousel, { type LinkedInPost } from '@/components/LinkedInCarousel';
 
 const LINKEDIN_POSTS: LinkedInPost[] = [
@@ -430,8 +430,11 @@ export default function SpaceZone() {
     let pendingEntry=false;
     let lastApproach = 1;
     // Where the shuttle was last seen flying on its own, and its fall from there.
-    let caught: { x: number; y: number; bank: number; depth: number } | undefined;
-    let fall: { path: Infall; scale: number } | undefined;
+    let caught: { x: number; y: number; bank: number; depth: number; wing: number; time: number; speed: number } | undefined;
+    let fall: { path: Infall; scale: number; pace: number; wing: number; top: number } | undefined;
+    // The hole's pull while the reader has stopped scrolling: the shuttle keeps
+    // gliding in on its own instead of hanging there.
+    let creep = 0, creepTime = 0;
     // Shy shuttle: when the cursor touches it, it eases a short way in the
     // opposite direction and stays there. No chase, no return trip.
     let cursor: { x: number; y: number } | undefined;
@@ -497,7 +500,14 @@ export default function SpaceZone() {
       // an explicit click. A small tolerance handles fractional scroll pixels.
       const atApex = length-bottom <= 2;
       // Once the shuttle drifts close to the hole, it gets pulled in on its own.
-      const pull = pendingEntry || (!still && (atApex || capture >= .62)) ? 1 : Math.min(.83,capture);
+      const flying = ship.dataset.flight === 'ORBITING' || ship.dataset.flight === 'ASCENDING';
+      const creepStep = Math.min(50,now-creepTime)/1000;
+      creepTime = now;
+      if (!still && flying && capture > .02) { creep = Math.min(.5,creep+creepStep*(.15+creep)); update(); }
+      else creep *= Math.exp(-creepStep/.3);
+      // A fall that has begun plays out unless the reader leaves the hole behind.
+      const falling = ship.dataset.diving === 'true' && capture > 0;
+      const pull = pendingEntry || (!still && (atApex || falling || capture+creep >= .42)) ? 1 : Math.min(.83,capture);
       const path = advance(Math.max(0,bottom/height),progress,pull,now,still);
       const { phase, turn, separation, captured, failed, state } = path;
       if (ship.dataset.flight !== state) ship.dataset.flight = state;
@@ -519,7 +529,7 @@ export default function SpaceZone() {
       // tracking the page, even after the shuttle has crossed the horizon.
       // A fast fling can skip the entire approach. Complete that turn during
       // the start of the warp instead of teleporting to the mouth of the hole.
-      if (!captured) lastApproach = (path.altitude*height-height-climb)/(.84*finale);
+      if (!captured) lastApproach = (path.altitude*height-height-climb)/(.84*finale) + creep/.84;
       const entry = captured
         ? 1 - (1-Math.max(-.55,lastApproach))*(1-smooth(phase/.32))
         : lastApproach;
@@ -655,22 +665,31 @@ export default function SpaceZone() {
       let shipDepth = pose.depth*(1-.18*dive);
       const holeX = layer.width/2, holeTop = focusY*height;
       if (!captured) {
-        caught = { x:x/100*layer.width, y:y*layer.height, bank, depth:shipDepth };
+        const at = { x:x/100*layer.width, y:y*layer.height };
+        const dt = caught ? now-caught.time : 0;
+        const speed = caught && dt > 0 && dt < 100
+          ? caught.speed+(Math.hypot(at.x-caught.x,at.y-caught.y)/dt*1000-caught.speed)*(1-Math.exp(-dt/90)) : 0;
+        caught = { ...at, bank, depth:shipDepth, wing:pass.roll*pass.blend, time:now, speed };
         fall = undefined;
       } else if (!fall && phase < 1) {
         // Start exactly where it was, unless a fast scroll left it off screen.
         const from = caught && caught.y > -.1*height && caught.y < 1.15*height ? caught
-          : { x:x/100*layer.width, y:y*layer.height, bank, depth:shipDepth };
+          : { x:x/100*layer.width, y:y*layer.height, bank, depth:shipDepth, wing:0, speed:0 };
         const angle = from.bank*Math.PI/180;
+        const path = infall(from.x-holeX, holeTop-from.y, Math.sin(angle), Math.cos(angle), 1, 2, .15*hole.offsetHeight);
         fall = {
-          path: infall(from.x-holeX, holeTop-from.y, Math.sin(angle), Math.cos(angle), 1, 3, .15*hole.offsetHeight),
-          scale: shipWidth*from.depth/30,
+          path, scale: shipWidth*from.depth/30, wing: from.wing, top: holeTop,
+          pace: infallPace(path, from.speed, FALL_SECONDS),
         };
       }
       const plunging = diving && fly ? fall : undefined;
       if (visibility > 0) {
-        fly?.({progress:flight,bank:bank*(1-loop),wing:pass.roll*pass.blend*(1-loop)+.42*loop,still,capture:phase,launch:lift,turn:signedTurn,
-          dive: plunging ? { ...plunging, phase, width:layer.width, height:layer.height, x:holeX, y:holeTop } : undefined,
+        fly?.({progress:flight,bank:bank*(1-loop),wing:plunging ? plunging.wing*(1-smooth(phase/.4)) : pass.roll*pass.blend*(1-loop)+.42*loop,still,capture:phase,launch:lift,turn:signedTurn,
+          // The page may still be scrolling. Ease from the screen onto the hole's own
+          // movement, or the shuttle would stop dead or jump back as it is caught.
+          dive: plunging ? { path:plunging.path, scale:plunging.scale, pace:plunging.pace, phase,
+            width:layer.width, height:layer.height, x:holeX,
+            y:holeTop+(plunging.top-holeTop)*(1-smooth(phase/.95)) } : undefined,
           release:path.release,separation,enginePower:path.enginePower,stall:failed});
       }
       if (plunging) { x = 50; y = .5; bank = 0; shipDepth = 1; } // the canvas draws the whole fall

@@ -81,10 +81,10 @@ uniform vec2  uHole;     // hole centre in UV (y already GL-flipped)
 uniform float uAspect;   // viewport w/h
 
 // The real BlackHoleLaser floats above this shader. This is the page falling
-// into it: every pixel asks where it was before the hole got hold of it. In
-// free fall r^1.5 drops evenly with time, so what is close goes first and
-// fast, what is far barely stirs and then follows, and everything stretches
-// towards the hole and curls round it on the way, with no fixed shape to it.
+// into it: every pixel asks where it was before the hole got hold of it. A
+// power of the distance drops evenly with time, so what is close goes first,
+// what is far follows. A power below 1 also shrinks everything all the way in;
+// it shrinks less towards the hole than across, which leaves the stretch.
 void main() {
   vec2 uv = vUv;
 
@@ -96,7 +96,7 @@ void main() {
 
   float p = uProgress;
 
-  float fallen = 1.8 * p * p;
+  float fallen = 1.5 * p * (0.25 + 0.75*p);
   vec3 col = vec3(0.0);
   float total = 0.0;
   // Blur along the path: the same pixel at a few moments just before this one.
@@ -104,7 +104,7 @@ void main() {
   for (int i = 0; i < SAMPLES; i++) {
     float t = float(i) / float(SAMPLES - 1);
     float q = fallen * (1.0 - 0.10*t);
-    float from = pow(pow(r, 1.5) + q, 2.0/3.0);
+    float from = pow(pow(r, 0.6) + q, 1.0/0.6);
     // Turned the way the disc spins, more the deeper it has fallen.
     float a = ang - 0.75 * log(from / max(r, 0.02)) * smoothstep(0.0, 0.25, p);
     vec2 sd = from * vec2(cos(a), sin(a));
