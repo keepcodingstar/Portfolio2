@@ -16,21 +16,26 @@ function ease(value: number, from: number, to: number) {
 
 // In the GLB every engine points along local +Z. Keep the light attached to
 // its bell during banking, then coast through orbit.
-function exhaust(solid = false) {
-  const geometry = new CylinderGeometry(solid ? 1.31 : .72, solid ? .52 : .08, 1, 24, 1, true);
+function exhaust(tide: ReturnType<typeof tidalField>, solid = false) {
+  const geometry = new CylinderGeometry(solid ? 1.31 : .72, solid ? .52 : .08, 1, 24, 8, true);
   geometry.translate(0, -.5, 0).rotateX(-Math.PI / 2);
   const material = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending,
-    uniforms: { solid: {value:solid}, power: {value:1} },
-    vertexShader: `
+    uniforms: { solid: {value:solid}, power: {value:1}, ...tide.uniforms },
+    // The flame falls into the hole along the same path as the hull it burns from.
+    vertexShader: 'uniform float uFalling;\n' + INFALL_GLSL + `
       varying vec2 vUv;
       void main(){
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        vec4 at = modelViewMatrix * vec4(position, 1.);
+        vHole = 9.;
+        if (uFalling > 0.) at.xy = infall(at.xy);
+        gl_Position = projectionMatrix * at;
       }`,
     fragmentShader: `
       uniform bool solid;
       uniform float power;
+      varying float vHole;
       varying vec2 vUv;
       void main(){
         float t = vUv.y;
@@ -44,7 +49,7 @@ function exhaust(solid = false) {
           hot = mix(vec3(1.,.29,.045), vec3(1.,.96,.77), smoothstep(.24,.98,t)*(.38+.62*centre));
           diamonds = .95 + .05*cos(34.*t);
         }
-        gl_FragColor = vec4(hot, power * smoothstep(.015,.82,t)*diamonds*(.44+.56*centre));
+        gl_FragColor = vec4(hot, power * smoothstep(.015,.82,t)*diamonds*(.44+.56*centre) * smoothstep(.74,.92,vHole));
       }`,
   });
   const jets = new Group();
@@ -162,7 +167,7 @@ function tidalField() {
     uniforms.uHole.value.set(dive.x-width/2, height/2-dive.y, path.dark);
     uniforms.uV0.value = path.v0;
   }
-  return { apply, update };
+  return { apply, update, uniforms };
 }
 
 /** The fall into the hole. The canvas covers the whole layer while it lasts. */
@@ -199,7 +204,8 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   rim.position.set(4,-2,1);
   const pivot = new Group();
   const hull = new Group();
-  const main = exhaust(), boosters = exhaust(true);
+  const tide = tidalField();
+  const main = exhaust(tide), boosters = exhaust(tide, true);
   hull.rotation.x = Math.PI/2;
   hull.add(model.scene);
 
@@ -212,7 +218,6 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   const [left,right]=splitBoosters(model.scene.getObjectByName('polySur157')!);
   const dropLeft=fallingPart(scene,left,-1),dropRight=fallingPart(scene,right,1);
   let extended=false, diving=false;
-  const tide = tidalField();
   model.scene.traverse(part => {
     if (!(part instanceof Mesh)) return;
     for (const material of [part.material].flat()) {
