@@ -147,7 +147,7 @@ void crossDisc(vec3 hit, vec3 dir, float foot, inout vec3 light, inout float thr
     // The gas thins out quickly but keeps glowing. Seen from above, around the
     // hole, that leaves narrow rings. Seen edge on, across the front, the same
     // gas piles up into a dense, bright sheet.
-    float gas = inner * outer * exp(1.9*n.x + 1.7*n.y - 0.05 - 7.0*t);
+    float gas = inner * outer * exp(1.9*n.x + 1.7*n.y + 0.05 - 8.6*t);
     float layer = exp(-0.9*z*z);
     float pass = exp(-gas * layer * slant * 0.62);
 
@@ -157,8 +157,10 @@ void crossDisc(vec3 hit, vec3 dir, float foot, inout vec3 light, inout float thr
     vec3 vel = vec3(-p.z, 0.0, p.x) / r;
     float g = sqrt((1.0 - 1.0/r) * (1.0 - beta*beta)) / (1.0 + beta*dot(vel, dir));
     float heat = pow(DISK_IN / r, 0.85);
-    float glow = pow(heat, 3.3) * pow(g, 2.6) * exp(1.1*n.x + 1.5*n.y - 0.2);
-    light += through * (1.0 - pass) * heatColor(1.22 * pow(heat, 1.25) * g * (1.0 + 0.16*n.x + 0.1*n.y)) * glow * 1.75;
+    // The far side dims only gently, so it still reads as lit from within.
+    float glow = pow(heat, 3.6) * pow(g, 1.7) * exp(1.7*n.x + 2.3*n.y - 0.45);
+    float warm = 1.20 * pow(heat, 1.5) * pow(g, 0.80) * (1.0 + 0.24*n.x + 0.22*n.y);
+    light += through * (1.0 - pass) * heatColor(warm) * glow * 1.75;
     through *= pass;
   }
 }
@@ -186,7 +188,7 @@ vec3 stars(vec3 d, float point, float foot){
     float cells = k == 0 ? 17.0 : 41.0;
     vec2 c = floor(q * cells);
     vec4 h = hash4(vec3(c, face + s*4.0 + 16.0*float(k)));
-    if (h.z > (k == 0 ? 0.30 : 0.17)) continue;
+    if (h.z > (k == 0 ? 0.11 : 0.05)) continue;
     vec2 at = tan((c + 0.12 + 0.76*h.xy) / cells / 1.2732395);
     vec3 star = normalize(vec3(1.0, at)) * s;
     float size = point * (k == 0 ? 1.25 : 0.85);
@@ -287,8 +289,10 @@ void main(){
   float sky = 1.0 - smoothstep(0.62*uReach, uReach, length(px));
   if (captured < 0.5 && sky > 0.0) light += through * sky * stars(seen, point, foot) / max(uGain, 0.05);
   cover = mix(cover, 1.0, sky);
-  // Coverage above 1 marks the empty black of the hole, which glow must not fog.
-  o = vec4(min(light * uGain, vec3(30.0)), captured > 0.5 ? 1.0 + through : cover);
+  // Coverage above 1 marks the black of the hole, and most of the dark gap
+  // between it and the disc, which the glow must not fog.
+  float dark = captured > 0.5 ? 1.0 : 0.8 * sky * (1.0 - smoothstep(4.2, 6.0, b));
+  o = vec4(min(light * uGain, vec3(30.0)), cover + dark * through);
 }
 `;
 
@@ -335,7 +339,7 @@ void main(){
   vec3 c = vec3(0.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
     c += texture(uSrc, uv + vec2(x,y)*uTexel).rgb * float((2 - abs(x))*(2 - abs(y)));
-  o = vec4(mix(texture(uBase, uv).rgb, c / 16.0, 0.68), 1.0);
+  o = vec4(mix(texture(uBase, uv).rgb, c / 16.0, 0.80), 1.0);
 }
 `;
 
@@ -354,7 +358,7 @@ void main(){
   vec2 rim = smoothstep(vec2(0.0), vec2(0.16), at) * smoothstep(vec2(0.0), vec2(0.16), 1.0 - at);
   float hole = clamp(t.a - 1.0, 0.0, 1.0);
   t.a = min(t.a, 1.0);
-  vec3 glow = texture(uGlow, at).rgb * (1.0 - 0.9*hole) * uBloom * mix(1.0, rim.x*rim.y, uEdge);
+  vec3 glow = texture(uGlow, at).rgb * (1.0 - 0.95*hole) * vec3(1.22, 0.86, 0.52) * uBloom * mix(1.0, rim.x*rim.y, uEdge);
   vec3 c = 1.0 - exp(-(t.rgb + glow));
   c = mix(12.92*c, 1.055*pow(max(c, 1e-5), vec3(1.0/2.4)) - 0.055, step(0.0031308, c));
   c = mix(vec3(dot(c, vec3(0.3,0.59,0.11))), c, 1.12);

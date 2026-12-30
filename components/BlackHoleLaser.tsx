@@ -206,7 +206,7 @@ export const BlackHoleLaser = ({
       f.uTrace.value = history[flip].texture;
       f.uGlow.value = src.texture;
       f.uSize.value.set(canvas.width, canvas.height);
-      f.uBloom.value = 0.11;
+      f.uBloom.value = 0.42;
       f.uEdge.value = view ? 0 : 1;
       final.draw(null);
     };
