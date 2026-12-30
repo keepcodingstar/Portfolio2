@@ -2,7 +2,7 @@ import { gsap } from 'gsap';
 import * as THREE from 'three';
 import { fallView, liveHole, type HoleView } from './blackHoleView';
 
-const FALL_SECONDS = 4.8;
+const FALL_SECONDS = 6.8;
 
 /**
  * runWarp — the "reality torn into the black hole" transition.
@@ -173,7 +173,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     window.clearTimeout(navigationTimeout);
     window.location.assign(destination);
   };
-  navigationTimeout = window.setTimeout(navigate, 11000);
+  navigationTimeout = window.setTimeout(navigate, 13000);
   let restoreStage = () => {};
   // A browser Back traversal can restore the previous document from its cache.
   // Remove the departure veil and restore the black hole when that happens.
@@ -294,8 +294,13 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
 
   const finish = () => {
     gsap
-      .timeline({ onComplete: () => { cleanup(); navigate(); } })
-      .to(veil, { opacity: 1, duration: 0.28, ease: 'power2.in' })
+      .timeline({ onComplete: () => {
+        // The home page opens out of the same black (html.from-hole in globals.css).
+        if (destination === '/') try { sessionStorage.setItem('from-hole', '1'); } catch { /* It just appears. */ }
+        cleanup();
+        navigate();
+      } })
+      .to(veil, { opacity: 1, duration: fall ? 0.01 : 0.28, ease: 'power2.in' })
       .to({}, { duration: 1 }); // hold on black for a beat before the reload
   };
 

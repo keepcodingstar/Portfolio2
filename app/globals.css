@@ -306,6 +306,13 @@ html.pl-cover body::before {
 html.pl-cover.pl-reveal body::before {
   animation: intro-uncover .65s cubic-bezier(.4, 0, .28, 1) both;
 }
+/* After the fall into the black hole, home opens slowly out of the same black. */
+html.from-hole::after {
+  content: ''; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;
+  background: #000;
+  animation: from-hole 1.4s cubic-bezier(.45, 0, .3, 1) both;
+}
+@keyframes from-hole { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
 @keyframes intro-uncover { from { opacity: 1; } to { opacity: 0; } }
 
 .loader-core {

@@ -56,6 +56,10 @@ npm run build                     # stop the dev server first (shared .next)
   `fallView` in `blackHoleView.ts`. Its first frame must match the page's view.
 - The sky turns pure black at the apex (`--void`); the canvas draws its own bent stars over the
   page's. After changing the apex, rebake `public/warp/source*.jpg` with `.bh-sky` and the `.orbit` stars hidden.
+- The ray pass is coarser than the screen; RESOLVE rebuilds a full-size picture
+  from jittered frames. Raising the noise texture's anisotropy is very costly.
+- The fall is one curve (`fallView`): dive, then the picture shrinks to 1px,
+  1s black, reload. `html.from-hole` opens home out of the same black.
 - It is our own take on a colleague's black hole. Don't copy their code or images.
 
 ## Shuttle flight (must be preserved)
