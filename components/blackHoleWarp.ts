@@ -85,8 +85,6 @@ uniform float uAspect;   // viewport w/h
 // free fall r^1.5 drops evenly with time, so what is close goes first and
 // fast, what is far barely stirs and then follows, and everything stretches
 // towards the hole and curls round it on the way, with no fixed shape to it.
-vec2 mirrorUv(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
-
 void main() {
   vec2 uv = vUv;
 
@@ -98,11 +96,11 @@ void main() {
 
   float p = uProgress;
 
-  float fallen = 2.6 * p * p;
+  float fallen = 1.8 * p * p;
   vec3 col = vec3(0.0);
   float total = 0.0;
   // Blur along the path: the same pixel at a few moments just before this one.
-  const int SAMPLES = 8;
+  const int SAMPLES = 14;
   for (int i = 0; i < SAMPLES; i++) {
     float t = float(i) / float(SAMPLES - 1);
     float q = fallen * (1.0 - 0.10*t);
@@ -112,11 +110,11 @@ void main() {
     vec2 sd = from * vec2(cos(a), sin(a));
     sd.x /= uAspect;
     vec2 suv = uHole + sd;
-    // Past the picture there is only black sky.
-    vec2 past = max(-suv, suv - 1.0);
-    float inside = 1.0 - smoothstep(0.0, 0.10, max(past.x, past.y));
+    // Past the picture there is only black sky, and its edge must not show.
+    vec2 edge = min(suv, 1.0 - suv);
+    float inside = smoothstep(-0.001, 0.12 * smoothstep(0.0, 0.2, p), min(edge.x, edge.y));
     float w = 1.0 - 0.6*t;
-    col += texture2D(uTex, mirrorUv(suv)).rgb * inside * w;
+    col += texture2D(uTex, clamp(suv, 0.0, 1.0)).rgb * inside * w;
     total += w;
   }
   col /= total;
@@ -287,7 +285,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
   // The page streams into the hole while the camera sets off after it.
   gsap.to(uniforms.uProgress, {
     value: 1,
-    duration: 2.1,
+    duration: 2.5,
     ease: 'none', // the fall speeds up by itself
     onUpdate: draw,
     onComplete: fall ? undefined : finish,
