@@ -1,5 +1,8 @@
 import { gsap } from 'gsap';
 import * as THREE from 'three';
+import { fallView, liveHole, type HoleView } from './blackHoleView';
+
+const FALL_SECONDS = 6.8;
 
 /**
  * runWarp — the "reality torn into the black hole" transition.
@@ -7,9 +10,9 @@ import * as THREE from 'three';
  * Instead of CSS-transforming the live page (which just spins a rectangle), we
  * use a prepared apex image as a texture and feed it to a WebGL shader that
  * actually distorts those pixels: a swirling vortex + radial in-fall toward the
- * hole point, chromatic-aberration fringing, and a growing event horizon with a
- * hot accretion rim. When the collapse finishes we fade to black and navigate
- * to the AI and product engineering portfolio.
+ * hole point with chromatic-aberration fringing. Above it the live black hole's
+ * camera flies over the disc and into the hole (see blackHoleView.ts), then we
+ * fade to black and navigate.
  *
  * holeX / holeY are the hole's centre in viewport (CSS-px) coordinates; they may
  * be negative when the hole bleeds above the top edge, which is fine — the
@@ -77,12 +80,11 @@ uniform float uProgress;
 uniform vec2  uHole;     // hole centre in UV (y already GL-flipped)
 uniform float uAspect;   // viewport w/h
 
-// The real BlackHoleLaser floats above this shader; there is NO growing black
-// disk in the fragment output. The visual is content STREAKING radially toward
-// the hole (spaghettification), with a gentle swirl and chromatic fringing —
-// the extending stretch reads as material being drawn into the hole on top.
-vec2 mirrorUv(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
-
+// The real BlackHoleLaser floats above this shader. This is the page falling
+// into it: every pixel asks where it was before the hole got hold of it. A
+// power of the distance drops evenly with time, so what is close goes first,
+// what is far follows. A power below 1 also shrinks everything all the way in;
+// it shrinks less towards the hole than across, which leaves the stretch.
 void main() {
   vec2 uv = vUv;
 
@@ -94,55 +96,34 @@ void main() {
 
   float p = uProgress;
 
-  // gentle swirl — reduced from 3.4 so the radial stretch reads over the twist
-  ang += p * 1.8 * exp(-r * 3.0);
-
-  // radial in-fall — sample from further out so content streams toward the hole,
-  // then an extra late-stage collapse yanks everything in at the end
-  float pull = p * 0.72 / (r + 0.16);
-  float sr   = r * (1.0 + pull);
-  sr = mix(sr, sr * (1.0 + p * 1.7), smoothstep(0.55, 1.0, p));
-
-  vec2 pullDir = vec2(cos(ang), sin(ang));
-
-  // Radial motion blur: sample along the pull direction, near→far. Each step
-  // pushes the sample a fraction further toward the origin, so the near-hole
-  // streak reads as the current UV smeared into the hole. Weighted so the base
-  // sample dominates while later steps fade — the extending stretch.
-  const int SAMPLES = 6;
+  float fallen = 1.5 * p * (0.25 + 0.75*p);
   vec3 col = vec3(0.0);
   float total = 0.0;
-  vec2 chromaDir = normalize(uv - uHole + 1e-5);
-  float ca = p * 0.014 * (0.4 + r);
+  // Blur along the path: the same pixel at a few moments just before this one.
+  const int SAMPLES = 14;
   for (int i = 0; i < SAMPLES; i++) {
-    float t   = float(i) / float(SAMPLES - 1);
-    float ext = 1.0 + t * p * 0.55;      // each sample stretches a bit further
-    vec2  sd  = pullDir * (sr * ext);
+    float t = float(i) / float(SAMPLES - 1);
+    float q = fallen * (1.0 - 0.10*t);
+    float from = pow(pow(r, 0.6) + q, 1.0/0.6);
+    // Turned the way the disc spins, more the deeper it has fallen.
+    float a = ang - 0.75 * log(from / max(r, 0.02)) * smoothstep(0.0, 0.25, p);
+    vec2 sd = from * vec2(cos(a), sin(a));
     sd.x /= uAspect;
     vec2 suv = uHole + sd;
-
-    float cr = texture2D(uTex, mirrorUv(suv + chromaDir * ca)).r;
-    float cg = texture2D(uTex, mirrorUv(suv)).g;
-    float cb = texture2D(uTex, mirrorUv(suv - chromaDir * ca)).b;
-
-    float w = 1.0 - t * 0.55;             // near samples dominate
-    col += vec3(cr, cg, cb) * w;
+    // Past the picture there is only black sky, and its edge must not show.
+    vec2 edge = min(suv, 1.0 - suv);
+    float inside = smoothstep(-0.001, 0.12 * smoothstep(0.0, 0.2, p), min(edge.x, edge.y));
+    float w = 1.0 - 0.6*t;
+    col += texture2D(uTex, clamp(suv, 0.0, 1.0)).rgb * inside * w;
     total += w;
   }
   col /= total;
 
-  // The hole sits at (or above) the top edge, so most in-fall samples come
-  // from past the image. A hard black there read as a fake patch over the
-  // hole, so the mirrored edge fades out into the sky's own deep-space tone.
-  vec2 edgeSd = pullDir * sr;
-  edgeSd.x /= uAspect;
-  vec2 edgeSuv = uHole + edgeSd;
-  vec2 past = max(-edgeSuv, edgeSuv - 1.0);
-  float outside = max(max(past.x, past.y), 0.0);
-  col = mix(col, vec3(0.025, 0.035, 0.09), smoothstep(0.0, 0.45, outside));
-
-  // dim the whole frame as it finishes folding into the hole
-  col *= (1.0 - smoothstep(0.72, 1.0, p));
+  // Falling light reddens and dims before it is gone.
+  float deep = smoothstep(0.55, 0.16, r) * smoothstep(0.02, 0.3, p);
+  col *= mix(vec3(1.0), vec3(0.95, 0.42, 0.16), deep);
+  col *= mix(1.0, smoothstep(0.05, 0.20, r), smoothstep(0.02, 0.3, p));
+  col *= 1.0 - smoothstep(0.85, 1.0, p);
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -170,7 +151,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     window.clearTimeout(navigationTimeout);
     window.location.assign(destination);
   };
-  navigationTimeout = window.setTimeout(navigate, 7500);
+  navigationTimeout = window.setTimeout(navigate, 13000);
   let restoreStage = () => {};
   // A browser Back traversal can restore the previous document from its cache.
   // Remove the departure veil and restore the black hole when that happens.
@@ -207,29 +188,34 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     return;
   }
 
-  // Pin the actual BlackHoleLaser on top of the shader so the effect reads as
-  // content being drawn INTO the hole (rather than a shader-drawn black disk
-  // eating the frame). z-index stack:
-  //   veil (2147483647)  ← final black for navigation
-  //   bh-stage pinned    (2147483646)  ← the real hole graphic, crisp on top
-  //   shader overlay     (2147483645)  ← the warping snapshot, behind
-  const bhStage = document.querySelector<HTMLElement>('.bh-stage');
-  if (bhStage) {
-    const originalStyle = bhStage.getAttribute('style');
+  // The live black hole takes over the whole screen, above the page snapshot,
+  // and its camera flies in. Its first frame matches the page exactly. It moves
+  // out to <html> because its section is its own stacking context.
+  const skyBox = document.querySelector<HTMLElement>('.bh-sky');
+  const live = liveHole.current;
+  let fall: ((t: number) => HoleView) | undefined;
+  if (skyBox && live) {
+    const box = skyBox.getBoundingClientRect();
+    const rest = live.rest();
+    const start = { ...rest, x: rest.x + box.left, y: rest.y + box.top };
+    const originalStyle = skyBox.getAttribute('style');
+    const home = document.createComment('black hole');
+    skyBox.before(home);
+    html.appendChild(skyBox);
+    skyBox.style.cssText =
+      'position:fixed;inset:0;width:100%;height:100%;transform:none;pointer-events:none;z-index:2147483646';
     restoreStage = () => {
-      if (originalStyle === null) bhStage.removeAttribute('style');
-      else bhStage.setAttribute('style', originalStyle);
+      if (originalStyle === null) skyBox.removeAttribute('style');
+      else skyBox.setAttribute('style', originalStyle);
+      home.replaceWith(skyBox);
+      live.setView(null);
     };
-    bhStage.style.position = 'fixed';
-    bhStage.style.zIndex = '2147483646';
-    bhStage.style.pointerEvents = 'none';
-    // Once the page has been swallowed, the hole collapses into itself.
-    const core = bhStage.firstElementChild as HTMLElement | null;
-    if (core) {
-      const restorePosition = restoreStage;
-      restoreStage = () => { gsap.killTweensOf(core); gsap.set(core, { clearProps: 'transform,opacity' }); restorePosition(); };
-      gsap.to(core, { scale: 0, rotate: 160, opacity: .4, transformOrigin: '50% 50%', duration: 1.05, delay: 1.0, ease: 'power3.in' });
-    }
+    fall = t => {
+      const view = fallView(start, t, W, H);
+      live.setView(view);
+      return view;
+    };
+    fall(0);
   }
 
   const overlay = document.createElement('div');
@@ -247,7 +233,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
 
   // Upload the prepared image to the shader texture on the first render.
   const tex = new THREE.Texture(source);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  // No colour conversion: the shader writes the image's own values straight out.
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
@@ -284,19 +270,39 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     renderer.forceContextLoss();
   };
 
+  const finish = () => {
+    gsap
+      .timeline({ onComplete: () => {
+        // The home page opens out of the same black (html.from-hole in globals.css).
+        if (destination === '/') try { sessionStorage.setItem('from-hole', '1'); } catch { /* It just appears. */ }
+        cleanup();
+        navigate();
+      } })
+      .to(veil, { opacity: 1, duration: fall ? 0.01 : 0.28, ease: 'power2.in' })
+      .to({}, { duration: 1 }); // hold on black for a beat before the reload
+  };
+
+  // The page streams into the hole while the camera sets off after it.
   gsap.to(uniforms.uProgress, {
     value: 1,
-    duration: 1.7,
-    ease: 'power3.in',
+    duration: 2.5,
+    ease: 'none', // the fall speeds up by itself
     onUpdate: draw,
-    onComplete: () => {
-      // Collapse to black, matching the engineering destination's space theme.
-      gsap
-        .timeline({ onComplete: () => { cleanup(); navigate(); } })
-        .to(veil, { opacity: 1, duration: 0.28, ease: 'power2.in' })
-        .to({}, { duration: 1 }); // hold on black for a beat before the reload
-    },
+    onComplete: fall ? undefined : finish,
   });
+  if (fall) {
+    const flight = { t: 0 };
+    gsap.to(flight, {
+      t: 1,
+      duration: FALL_SECONDS,
+      ease: 'none',
+      onUpdate: () => {
+        const view = fall(flight.t);
+        uniforms.uHole.value.set(view.x / W, 1 - view.y / H);
+      },
+      onComplete: finish,
+    });
+  }
 }
 
 // Reuse the portfolio's radial collapse without its old reload or white flash.

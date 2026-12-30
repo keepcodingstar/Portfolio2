@@ -43,6 +43,34 @@ npm run build                     # stop the dev server first (shared .next)
 - Phone portrait (< 700 px) has its own art direction (`phone` values).
   Tablet portrait reuses the desktop values with a 44vw step.
 
+## The black hole
+
+- `BlackHoleLaser.tsx` runs the passes in `blackHoleShaders.ts` (ray-bent disc and stars,
+  frame blending, glow). `detail` is the ray pass resolution; it lowers itself on
+  slow GPUs. The canvas fills `.bh-sky`; the empty
+  `.bh-stage` only marks where the hole sits.
+- The sky bends around a big invisible ring (the Einstein ring): long arcs on it, points farther out, nothing
+  inside it or through the disc. `drift` is the idle camera: slow orbit, sway, and a lean after the pointer.
+  Sameer asked for each of these.
+- The bright side is on the left because the gas there moves towards the viewer. Spin, brightness and
+  the camera's orbit (rest and fall) all follow that one direction; flip them together.
+- Clicking the tape (`blackHoleWarp.ts`) hands the same canvas a camera path,
+  `fallView` in `blackHoleView.ts`. Its first frame must match the page's view.
+- The sky turns pure black at the apex (`--void`); the canvas draws its own bent stars over the
+  page's. After changing the apex, rebake `public/warp/source*.jpg` with `.bh-sky` and the `.orbit` stars hidden.
+- The ray pass is coarser than the screen; RESOLVE rebuilds a full-size picture
+  from jittered frames. Anything taken per ray step (a hit
+  point or direction) must be solved along the curve, or the disc's bends turn jagged.
+- The fall is one curve (`fallView`): dive, then the picture shrinks to 1px,
+  1s black, reload. `html.from-hole` opens home out of the same black.
+- Everything that falls in shares one path, `components/zones/infall.ts`: the shuttle (bent point by point in its
+  vertex shader), toys thrown at the hole (`capture` in `floatMotion.ts`). It starts in the object's own direction,
+  curls the way the disc spins, stretches along the path, reddens, then goes dark. The clicked page
+  does the same in `blackHoleWarp.ts`. Don't scale or spin things separately from that path.
+  Sameer wants things to shrink to nothing on the way in (`infallSize`) and never pause: the shuttle keeps its
+  speed when caught (`infallPace`), and glides in by itself if the reader stops scrolling nearby (`creep`).
+- It is our own take on a colleague's black hole. Don't copy their code or images.
+
 ## Shuttle flight (must be preserved)
 
 `createFlightPath` in `flightPath.ts` owns a state machine: READY →
@@ -65,7 +93,7 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
 - 2026-12-20: Project highlights, Side projects and Off the clock chapters removed; the
   Off the clock 3D toys are scattered through other chapters. Loose edge photos
   removed. Moon is static and sits on the left. The shuttle eases a short way away from a cursor that touches it and stays there (no chase, no return).
-- 2026-12-20: Performance. The black hole renders at dpr .62; the hero clouds
+- 2026-12-20: Performance. The hero clouds
   stop their render loop when no cloud is in frame; the warp and black-hole
   code load lazily; the story paints on the GSAP ticker right after Lenis;
   Clarity loads after the page is idle.
@@ -79,3 +107,5 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
   and swapped for another one each time he scrolls fully off screen (`?me=book|macbook|ipad` pins one). All cutouts share one 1800x1012 framing.
 - 2026-12-22: `Fireflies.tsx` runs only at night in the footer; they hover and fly away from the cursor. On phones the
   footer photo sits above the text (`--soil` is the ground colour under it) so nothing covers his face.
+- 2026-12-30: Night hero uses light type over a soft navy shade (`.sky-hero::after` in `globals.css`), because white clouds drift
+  behind the words. "Explore my work" stays dark; it sits on white cloud. `/work` pages have their own night (`app/work/night.css`).

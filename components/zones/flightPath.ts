@@ -33,6 +33,9 @@ function failedPass(seconds: number, startY: number) {
 
 // A page can rewind. Staging, touchdown and the event horizon cannot.
 // Only this controller owns the clocks. Rendering never drives transitions.
+/** How long the fall into the hole lasts. */
+export const FALL_SECONDS = 2;
+
 export function createFlightPath() {
   let state: FlightState = 'READY';
   let altitude = 0, extreme = 0, turn = 0, velocity = 0, previous = 0;
@@ -128,12 +131,12 @@ export function createFlightPath() {
     } else if (state !== 'GROUNDED') {
       if (state !== 'CONSUMED' && !landing && capture >= .84) {
         state = 'CONSUMED';
-        plunge = now;
+        plunge = now-dt; // already moving in the frame it is caught
       }
       if (state === 'CONSUMED') {
         // Leaving mid-warp finishes the shot, even on an immediate revisit.
         if (still || capture < .55) plunge = -Infinity;
-        phase = clamp((now-plunge)/1500);
+        phase = clamp((now-plunge)/(FALL_SECONDS*1000));
         turn = 0;
         altitude = target;
         moving = phase < 1;
@@ -197,19 +200,55 @@ export function orbitalTrack(altitude: number, flight: number, phone: boolean, t
   return { heading, climbY };
 }
 
-// Follow one tangent towards the centre. Lateral speed falls linearly
-// with altitude for a parabolic path into a long coast. The phone keeps a narrow
-// corridor beside the copy. Photos never change the direction of travel.
-function dockX(phone:boolean) { return phone ? 86 : 52; }
-function arc(chapter:number, phone:boolean) {
-  const start = phone ? 3.65 : 1.65;
-  const span = phone ? 4.85 : 6.45;
-  const coast = 1-clamp((chapter-start)/span);
-  const rise = phone ? 0 : 1-clamp((chapter-start)/4.5);
-  return {
-    x:dockX(phone) + 14*rise*rise + 2*coast*coast,
-    dx:-28*rise/4.5 - 4*coast/span,
+// The lateral route: a few long, gentle sweeps through the chapters, picked
+// at random once per visit (scrolling back retraces the same line). Each
+// pattern swings out to the left at least once and curves through chapters
+// 6 to 9. Turning points sit beside the copy, never behind it. Knots are
+// [chapter, x %]: the first matches the orbital heading where the story takes
+// over, the last lines up with the black hole's approach. ?route=<n> pins one.
+type Knot = readonly [chapter: number, x: number];
+type Swing = readonly [chapter: number, spread: number, low: number, high: number];
+const patterns: Swing[][] = [
+  [[3.3,.12,30,38], [6.2,.12,62,70], [7.35,.1,38,46]],
+  [[5.15,.12,28,36], [6.6,.12,60,68]],
+  [[4.9,.12,30,37], [6.4,.1,60,68], [7.6,.1,40,46]],
+];
+// mulberry32: small, well mixed even for neighbouring seeds.
+function generator(seed:number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+function pickRoute(seed:number): { wide: Knot[]; narrow: Knot[] } {
+  const random = generator(seed);
+  const between = (low:number, high:number) => low + (high-low)*random();
+  const pattern = patterns[Math.floor(random()*patterns.length)];
+  const wide: Knot[] = [[1.65, 68],
+    ...pattern.map(([q,spread,low,high]) => [q+between(-spread,spread), between(low,high)] as const),
+    [8.55, 52]];
+  // Phone copy fills the middle, so the route sways inside the right margin.
+  const narrow: Knot[] = [[3.65, 86], [between(4.5,5.2), between(81,83)],
+    [between(6.3,7.0), between(87,89)], [9.2, 86]];
+  return { wide, narrow };
+}
+function initialSeed() {
+  if (typeof location !== 'undefined') {
+    const pinned = Number(new URLSearchParams(location.search).get('route'));
+    if (Number.isInteger(pinned) && pinned > 0) return pinned;
+  }
+  return 1 + Math.floor(Math.random()*1e9);
+}
+let route = pickRoute(initialSeed());
+/** Choose the route for this visit (tests and ?route=<n> use a fixed seed). */
+export function setRoute(seed:number) { route = pickRoute(seed); }
+function arc(chapter:number, phone:boolean) {
+  const knots = phone ? route.narrow : route.wide;
+  const at = (q:number) => sample(knots, q, 1);
+  return { x:at(chapter), dx:(at(chapter+.01)-at(chapter-.01))/.02 };
 }
 
 // Depth and altitude can still follow individual prints. They never steer.
@@ -227,7 +266,7 @@ const narrow: Waypoint[] = [
 
 // Cubic Hermite interpolation with a shared tangent at each waypoint. Flatten
 // the tangent only at reversals, so the ship carries speed through a cluster.
-function sample(points: Waypoint[], q: number, axis: 1 | 2) {
+function sample(points: readonly (readonly number[])[], q: number, axis: number) {
   const end = points.length - 1;
   if (q <= points[0][0]) return points[0][axis];
   if (q >= points[end][0]) return points[end][axis];
@@ -248,7 +287,8 @@ export function storyPass(chapter: number, phone: boolean, widthPerStep: number)
   const points = phone ? narrow : wide;
   const blend = smooth((chapter-points[0][0])/.32);
   const { x, dx } = arc(chapter,phone);
-  const bank = Math.atan(dx*widthPerStep/100)*180/Math.PI;
+  // Lean into each swing, a little less than the full travel angle.
+  const bank = .5*Math.atan(dx*widthPerStep/100)*180/Math.PI;
   return { blend, x, heave:.42*sample(points,chapter,1),
     scale:sample(points,chapter,2), bank };
 }
@@ -276,14 +316,14 @@ export function createStoryGlide() {
     const pass = storyPass(chapter-lag,phone,ratio);
     // Steer just ahead of the hull. Relax the nose toward vertical on stops.
     const lead = storyPass(chapter-lag+Math.min(.12,pace*.065),phone,ratio);
-    const aim = lead.bank*(.18+.82*Math.tanh(pace*1.8));
+    const aim = lead.bank*(.15+.85*Math.tanh(pace*1.8));
     const wing = .19*Math.tanh((aim-bank)/10)+.065*aim/38;
     bank += (aim-bank)*(1-Math.exp(-dt/.07));
     roll += (wing-roll)*(1-Math.exp(-dt/.095));
     const moving = lag>.00012 || pace>.002 || Math.abs(aim-bank)>.05 || Math.abs(wing-roll)>.001;
     if (!moving) {
       lag = pace = 0;
-      bank = pass.bank*.18;
+      bank = pass.bank*.15;
       roll = .065*bank/38;
     }
     return {...pass, bank, roll, moving};
@@ -294,11 +334,13 @@ export function createStoryGlide() {
 // a quadratic curve and point the nose along its tangent through the warp.
 export function portalPass(x: number, y: number, bank: number, phone: boolean,
   aspect: number, holeY: number, approach: number, dive: number) {
-  // Aim just below the rim before the automatic pull, including on phones.
+  // Head for a point well below the rim, so the pull has room to be seen.
   const dx = (phone ? 55 : 52) - x;
-  const dy = Math.max(phone ? .265 : .255, holeY+.182) - y;
-  const startX = x + dx*ease(approach);
-  const startY = y + dy*ease(approach);
+  const dy = holeY + (phone ? .27 : .30) - y;
+  // Keep moving at the end of the approach: the fall takes over at speed.
+  const near = approach*(.45+.55*approach);
+  const startX = x + dx*near;
+  const startY = y + dy*near;
   const span = 50 - startX;
   const rise = startY - holeY;
   const aim = Math.atan2(span*aspect*(1.12-.24*dive)/100, rise*(.85+.30*dive)) * 180/Math.PI;

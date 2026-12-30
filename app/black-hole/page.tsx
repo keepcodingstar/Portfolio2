@@ -4,14 +4,13 @@ import BlackHoleLaser from '@/components/BlackHoleLaser';
 import RevealBody from '@/components/RevealBody';
 
 /**
- * The LaserFlow light wrapped around a dark circle — an accretion ring black
- * hole. Its own black stage, kept off the light editorial homepage.
+ * The black hole on its own black stage, kept off the light editorial homepage.
  */
 export default function BlackHolePage() {
   return (
     <main style={{ height: '100dvh', position: 'relative', overflow: 'hidden', background: '#000' }}>
       <RevealBody />
-      <BlackHoleLaser color="#f0c886" ringRadius={0.26} thickness={0.05} wispIntensity={7} flowSpeed={0.25} fogIntensity={2} />
+      <BlackHoleLaser zoom={1.6} detail={1} />
 
       <div
         style={{
@@ -26,7 +25,7 @@ export default function BlackHolePage() {
         }}
       >
         <p style={{ margin: 0, fontSize: '0.7rem', letterSpacing: '0.22em', textTransform: 'uppercase', opacity: 0.5 }}>
-          LaserFlow · wrapped
+          Black hole
         </p>
         <h1 style={{ margin: '0.5rem 0 0', fontSize: '1.5rem', fontWeight: 600, opacity: 0.9 }}>Event Horizon</h1>
       </div>

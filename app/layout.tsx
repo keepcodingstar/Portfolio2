@@ -11,13 +11,13 @@ import './globals.css';
 
 const SITE_URL = 'https://sameerkapil.com';
 const SITE_DESCRIPTION =
-  'Sameer Kapil Designs — the UX and product design portfolio of Sameer Kapil (Sameer UX), designer at Virgio. Checkout, pricing and trust flows that move real numbers. 500K+ users reached.';
+  'Sameer Kapil Designs: the UX and product design portfolio of Sameer Kapil (Sameer UX), designer at Virgio. Checkout, pricing and trust flows that move real numbers. 500K+ users reached.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Sameer Kapil Designs — Product Designer (UX/UI) Portfolio',
-    template: '%s — Sameer Kapil Designs',
+    default: 'Sameer Kapil Designs | Product Designer (UX/UI) Portfolio',
+    template: '%s | Sameer Kapil Designs',
   },
   description: SITE_DESCRIPTION,
   applicationName: 'Sameer Kapil Designs — Portfolio',
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: SITE_URL,
     siteName: 'Sameer Kapil Designs',
-    title: 'Sameer Kapil Designs — Product Designer (UX/UI) Portfolio',
+    title: 'Sameer Kapil Designs | Product Designer (UX/UI) Portfolio',
     description: SITE_DESCRIPTION,
     images: [
       {
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Sameer Kapil Designs — Product Designer (UX/UI)',
+    title: 'Sameer Kapil Designs | Product Designer (UX/UI)',
     description: SITE_DESCRIPTION,
     images: ['/brand/logo.jpg'],
   },
@@ -123,7 +123,7 @@ export default function RootLayout({
             motion is uncovered pre-paint by Preloader's layout effect.
             ONLY the home route mounts a Preloader to clear this — guard on
             pathname so the other pages aren't left covered. */}
-        <script dangerouslySetInnerHTML={{ __html: "if(location.pathname==='/'){document.documentElement.classList.add('pl-cover');document.body.classList.add('preloading')}" }} />
+        <script dangerouslySetInnerHTML={{ __html: "if(location.pathname==='/'){document.documentElement.classList.add('pl-cover');document.body.classList.add('preloading');try{if(sessionStorage.getItem('from-hole')){sessionStorage.removeItem('from-hole');document.documentElement.classList.add('from-hole')}}catch(e){}}" }} />
         <ProjectNavigation>{children}</ProjectNavigation>
         <SmoothScroll />
         <FeedbackPrompt />

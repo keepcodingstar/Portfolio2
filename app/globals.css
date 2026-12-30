@@ -306,6 +306,13 @@ html.pl-cover body::before {
 html.pl-cover.pl-reveal body::before {
   animation: intro-uncover .65s cubic-bezier(.4, 0, .28, 1) both;
 }
+/* After the fall into the black hole, home opens slowly out of the same black. */
+html.from-hole::after {
+  content: ''; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;
+  background: #000;
+  animation: from-hole 1.4s cubic-bezier(.45, 0, .3, 1) both;
+}
+@keyframes from-hole { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
 @keyframes intro-uncover { from { opacity: 1; } to { opacity: 0; } }
 
 .loader-core {
@@ -1535,7 +1542,7 @@ body.preloading .zone-space { overflow-y: clip; }
   [data-field=dawn] .lower-world .zone-ground { --soil: #0a181c; }
   [data-field=sunset] .lower-world .zone-ground { --soil: #130b05; }
   [data-field=twilight] .lower-world .zone-ground { --soil: #0f1419; }
-  [data-field=night] .lower-world .zone-ground { --soil: #030b16; }
+  [data-field=night] :is(.lower-world,.work) .zone-ground { --soil: #030b16; }
 }
 
 /* =================================================================
@@ -1956,13 +1963,13 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 /* The evening field photos have transparent skies. Keep their light intact
    and add contrast only under the lower footer links. */
 .lower-world .colo-k {color:#ffffffb8}
-[data-field=night] .lower-world .gs-grassland {
+[data-field=night] :is(.lower-world,.work) .gs-grassland {
   background-image:url('/footer/field-night.webp');
 }
-[data-field=night] .lower-world .gs-grassland::after {
+[data-field=night] :is(.lower-world,.work) .gs-grassland::after {
   background:linear-gradient(transparent 62%,#00091c80);
 }
-[data-field=night] .lower-world .ground-scape::before {
+[data-field=night] :is(.lower-world,.work) .ground-scape::before {
   content:"";position:absolute;inset:0;
   background:url('/journey/stars.svg') center top/1120px auto;
   opacity:.48;
@@ -2038,7 +2045,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .altitude-bg .sky::after {
  background:url(/journey/stars.svg),url(/journey/stars.svg) 126px 43px/630px auto;
 }
-[data-light=night] .sky-hero .sky-eyebrow {color:#061533;text-shadow:0 0 8px #fff}
 .story-rail {
   position:relative;
   --origin:72lvh;
@@ -2059,10 +2065,10 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 @media(prefers-reduced-motion:reduce){.story-flight {z-index:0}}
 .orbit,.orbit::after,.orbit::before,.ascent {position:absolute;inset:0;pointer-events:none}
 .ascent {overflow:hidden;opacity:var(--sky-in);mask-image:linear-gradient(black calc(100% - var(--seam)),transparent);background:linear-gradient(#102f60,#2766aa 63%,var(--zenith,#a2d8ff))}
-.orbit {background:radial-gradient(ellipse at 42% 106%,#142545,#050918 64%,#02040c);opacity:var(--dark)}
+.orbit {background:linear-gradient(rgb(0 0 0/var(--void,0)) 0 0),radial-gradient(ellipse at 42% 106%,#142545,#050918 64%,#02040c);opacity:var(--dark)}
 .orbit::after {opacity:calc(.74 * var(--space-stars,0));mask-image:none;background-image:url(/journey/stars-space.svg);background-position:0 var(--stars-y)}
 /* A faint nebula drifting slower than the stars adds a third depth plane. */
-.haze {position:absolute;inset:-40% 0;pointer-events:none;opacity:calc(.55 * var(--space-stars,0));
+.haze {position:absolute;inset:-40% 0;pointer-events:none;opacity:calc(.55 * var(--space-stars,0) * (1 - var(--void,0)));
   background:radial-gradient(ellipse 38% 22% at 18% 30%,#3b4fa833,transparent 70%),radial-gradient(ellipse 30% 18% at 82% 62%,#6a3f9a26,transparent 70%),radial-gradient(ellipse 44% 26% at 40% 88%,#1f6f9a22,transparent 70%);
   translate:0 calc(var(--haze-y,0px) * .5 - 20%)}
 .story-chapter {transition:none}
@@ -2256,11 +2262,14 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   .bh-note__arrow {width:11vw;margin-right:6vw}
   .bh-eyebrow {display:none}
 }
+/* On phones the disc reaches the old spot, and red on gold can't be read. */
+@media(max-width:699px) and (orientation:portrait) {#zone-blackhole .bh-note {top:20lvh}}
 .bh-tape {justify-content:center}
 .bh-tape__text {text-align:center}
 .bh-tape__text {font-size:clamp(9px,.88vw,16px);mix-blend-mode:normal;background:#171408;color:#ffda48;line-height:1.45}
 @media(min-width:1025px){.bh-caution {top:clamp(21rem,48lvh,36rem)}}
-.bh-stage:not(:has(canvas)) {background:radial-gradient(closest-side,#000 29%,#ffeaba 30%,#f2a65388 31%,#ffb45522 36%,transparent 52%)}
+.bh-sky {position:absolute;inset:0;pointer-events:none;z-index:0}
+.bh-sky:not(:has(canvas)) ~ .bh-stage {background:radial-gradient(closest-side,#000 29%,#ffeaba 30%,#f2a65388 31%,#ffb45522 36%,transparent 52%)}
 #zone-blackhole :is(.bh-note,.bh-caution,.bh-eyebrow,.bh-tape,.bh-tape__text) {
   opacity:1; animation:none; transition:none;
 }
@@ -2271,10 +2280,13 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .bh-caution:disabled {pointer-events:none}
 .cloudfield::before {
   content:"";position:absolute;inset:0;opacity:var(--climb,0);
-  background:linear-gradient(165deg,#071938 0%,color-mix(in srgb,var(--zenith),#102c63 48%) 45%,var(--upper) 88%,var(--horizon));
+  /* A gentle deepening of the same sky, not a navy band: space itself
+     arrives later and evenly through .orbit. */
+  background:linear-gradient(165deg,color-mix(in srgb,var(--zenith),#102c63 22%),var(--zenith) 55%,color-mix(in srgb,var(--zenith),var(--upper) 60%));
 }
 .cloudfield>div {filter:brightness(calc(1 - var(--climb,0)*var(--stars,0)*.61 - var(--cloud-dim,0))) sepia(calc(.19*var(--sunset,0)*var(--climb,0)))}
-.ascent {background:linear-gradient(150deg,#122d5238,#06234e0c)}
+/* No sky of its own: the hero's live sky and clouds show through the story. */
+.ascent {background:none}
 .cloudfield>div {opacity:calc(1 - var(--shade,0)*.52 - var(--cloud-fade,0))}
 .story-note {text-shadow:0 1px 6px #0b204daa,0 3px 16px #041d4c55}
 .corridor {background:#030409;overflow:hidden;isolation:isolate}
@@ -2464,6 +2476,30 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   bottom: clamp(2rem, 8svh, 6rem);
   right: 1vw;
 }
+/* Night: light type. White clouds drift behind it, so a soft patch of night
+   shade sits over the clouds and under the type and portrait. It starts above
+   the hero and fades on every side, so no edge shows while scrolling. */
+[data-light=night] #zone-sky :is(.sky-corner, .sky-corner-k, .sky-corner-arrow, .sky-edge.up, .sky-edge.up .fc-arrow, .sky-edge.up .fc-dest, .sky-eyebrow, .sky-statement, .sky-resume) {
+  color: #f6f9ff;
+  text-shadow: 0 0 18px rgba(6, 17, 53, .55);
+}
+[data-light=night] #zone-sky :is(.sky-tail, .sky-role, .sky-role-em, .dia) { color: #d3e0f8; text-shadow: 0 0 14px rgba(6, 17, 53, .55); }
+.sky-hero::after {
+  content: ""; position: absolute; z-index: 1; inset: -30svh 0 0; pointer-events: none;
+  opacity: 0; transition: opacity .6s ease;
+  background:
+    radial-gradient(ellipse 62% 40% at 24% 53%, rgba(9, 24, 66, .86) 30%, rgba(9, 24, 66, .5) 62%, transparent),
+    linear-gradient(transparent, rgba(6, 17, 53, .52) 26%, rgba(6, 17, 53, .38) 36%, transparent 58%);
+}
+[data-light=night] body:not(.preloading) .sky-hero::after { opacity: 1; }
+/* Dusk: only the top of the sky is dark, so only the top labels turn light. */
+[data-light=dusk] #zone-sky :is(.sky-corner, .sky-corner-k, .sky-corner-arrow, .sky-edge.up, .sky-edge.up .fc-arrow, .sky-edge.up .fc-dest) {
+  color: #fff;
+  text-shadow: 0 0 14px rgba(38, 26, 84, .6);
+}
+[data-light=dusk] .sky-hero::after { background: linear-gradient(transparent, rgba(52, 40, 108, .78) 25%, rgba(52, 40, 108, .5) 33%, transparent 42%); }
+[data-light=dusk] #zone-sky .sky-eyebrow { color: #16181d; }
+[data-light=dusk] body:not(.preloading) .sky-hero::after { opacity: 1; }
 @media (max-width: 900px) {
   .sky-hero {
     padding-block: clamp(5rem, 12svh, 8rem) clamp(8rem, 25svh, 14rem);
@@ -2526,4 +2562,12 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   .story-rail { height: calc(135lvh + 8.8 * var(--step)); }
   [data-orbit=satellite] { left: 70%; --at: .33; width: 21vw; }
   .story-chapter[data-chapter="0"] .paper figcaption { font-size: clamp(10px, 8cqw, 14px); }
+}
+/* Phones: size the hero to the visible screen (URL bar shown), and keep the
+   "Explore my work" arrow clear of the bottom dock on every phone height. */
+@media (max-width: 900px) {
+  #zone-sky.sky-hero { min-height: 100svh; }
+  .sky-hero .sky-edge.down {
+    bottom: max(clamp(5rem, 15svh, 9rem), calc(6.75rem + env(safe-area-inset-bottom, 0px)));
+  }
 }
