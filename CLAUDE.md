@@ -52,6 +52,8 @@ npm run build                     # stop the dev server first (shared .next)
 - The sky bends around a big invisible ring (the Einstein ring): long arcs on it, points farther out, nothing
   inside it or through the disc. `drift` is the idle camera: slow orbit, sway, and a lean after the pointer.
   Sameer asked for each of these.
+- The bright side is on the left because the gas there moves towards the viewer. Spin, brightness and
+  the camera's orbit (rest and fall) all follow that one direction; flip them together.
 - Clicking the tape (`blackHoleWarp.ts`) hands the same canvas a camera path,
   `fallView` in `blackHoleView.ts`. Its first frame must match the page's view.
 - The sky turns pure black at the apex (`--void`); the canvas draws its own bent stars over the
