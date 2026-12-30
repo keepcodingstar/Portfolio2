@@ -69,6 +69,7 @@ uniform vec2  uLook;      // cos, sin of the camera's turn away from the hole
 uniform float uTime;
 uniform float uGain;
 uniform vec3  uAbove;     // the line of the page's top edge; past it is never seen
+uniform float uFar;       // radius of the sphere the stars sit on
 uniform float uReach;     // how far out our own sky covers the page, view heights
 uniform vec3  uTint;
 uniform sampler2D uNoise;
@@ -105,7 +106,10 @@ vec2 threads(float r, float ang, float lift, float foot){
     vec4 n1 = noiseAt(vec2(a,         lr*0.95 + lift*0.02) + seed,    f*(0.95 + shear));
     vec4 n2 = noiseAt(vec2(a*2.0,     lr*4.2  + lift*0.05) + seed.yx, f*(4.2 + 2.0*shear));
     vec4 n3 = noiseAt(vec2(a*3.0,     lr*13.0 + lift*0.12) - seed,    f*(13.0 + 3.0*shear));
-    sum += w * vec2(n1.x*1.1 + n2.y*0.7, n2.z*0.5 + n3.x*0.75 + n3.z*0.65);
+    // Outer gas is stretched less, so it stays ragged: knots, hooks and tears.
+    float rag = smoothstep(3.6, 6.2, r);
+    vec4 n4 = noiseAt(vec2(a*7.0 + 0.10*n1.y, lr*5.5 + 0.22*n2.x) + seed.yx, f*(5.5 + 7.0*shear));
+    sum += w * vec2(n1.x*1.1 + n2.y*0.7 + rag*n4.x*0.9, n2.z*0.5 + n3.x*0.75 + n3.z*0.65 + rag*(n4.z*1.1 + n4.y*0.4));
     norm += w*w;
   }
   return sum / sqrt(norm);
@@ -113,15 +117,16 @@ vec2 threads(float r, float ang, float lift, float foot){
 
 // Ember, amber, cream, white, then a breath of blue.
 vec3 heatColor(float t){
-  vec3 c = mix(vec3(0.55,0.17,0.03), vec3(1.0,0.52,0.20)*uTint*1.1, smoothstep(0.12, 0.5, t));
-  c = mix(c, vec3(1.0,0.80,0.57), smoothstep(0.45, 0.85, t));
-  c = mix(c, vec3(1.0,0.94,0.88), smoothstep(0.8, 1.15, t));
+  vec3 c = mix(vec3(0.50,0.11,0.012), vec3(0.95,0.36,0.075), smoothstep(0.12, 0.36, t));
+  c = mix(c, vec3(1.0,0.60,0.27)*uTint*vec3(1.1,1.0,1.1), smoothstep(0.32, 0.60, t));
+  c = mix(c, vec3(1.0,0.80,0.55), smoothstep(0.55, 0.85, t));
+  c = mix(c, vec3(1.0,0.95,0.90), smoothstep(0.8, 1.15, t));
   return mix(c, vec3(0.90,0.95,1.0), smoothstep(1.15, 1.7, t));
 }
 
 // Light and opacity of the gas where the ray crosses the disc.
 void crossDisc(vec3 hit, vec3 dir, float foot, inout vec3 light, inout float through){
-  float slant = 1.0 / max(abs(dir.y), 0.10);
+  float slant = 1.0 / max(abs(dir.y), 0.07);
   float r0 = length(hit.xz);
   float tall = 0.030 * r0;
   // Three slices through the gas, near side first, give it real thickness.
@@ -137,15 +142,14 @@ void crossDisc(vec3 hit, vec3 dir, float foot, inout vec3 light, inout float thr
 
     float inner = smoothstep(0.0, 0.075, t);
     // The rim breaks up into streamers instead of stopping at an edge.
-    float outer = 1.0 - smoothstep(0.50, 1.02, t - 0.22*n.x - 0.06*n.y);
-    // The gas is thick in one narrow band by the hole. Past it there are only
-    // dim ember strands, or the rings bent around the hole look too wide.
-    float band = 1.0 - smoothstep(0.12, 0.29, t - 0.04*n.x);
-    outer *= mix(0.32, 1.0, band);
-    outer *= 1.0 - smoothstep(0.88, 1.08, t);
-    float gas = inner * outer * exp(3.4*n.x + 2.4*n.y - 0.95);
+    float outer = 1.0 - smoothstep(0.55, 1.05, t - 0.26*n.x - 0.12*n.y);
+    outer *= 1.0 - smoothstep(0.80, 1.02, t);
+    // The gas thins out quickly but keeps glowing. Seen from above, around the
+    // hole, that leaves narrow rings. Seen edge on, across the front, the same
+    // gas piles up into a dense, bright sheet.
+    float gas = inner * outer * exp(1.9*n.x + 1.7*n.y - 0.05 - 7.0*t);
     float layer = exp(-0.9*z*z);
-    float pass = exp(-gas * layer * slant * 0.23 * mix(1.3, 0.55, clamp(t,0.0,1.0)));
+    float pass = exp(-gas * layer * slant * 0.62);
 
     // Motion and gravity shift the light: the side coming at us is hotter
     // and brighter, the far side redder and dimmer.
@@ -153,39 +157,44 @@ void crossDisc(vec3 hit, vec3 dir, float foot, inout vec3 light, inout float thr
     vec3 vel = vec3(-p.z, 0.0, p.x) / r;
     float g = sqrt((1.0 - 1.0/r) * (1.0 - beta*beta)) / (1.0 + beta*dot(vel, dir));
     float heat = pow(DISK_IN / r, 0.85);
-    float glow = mix(0.12, 1.0, band) * pow(heat, 2.4) * pow(g, 2.7) * exp(1.9*n.x + 2.0*n.y - 0.45);
-    light += through * (1.0 - pass) * heatColor(mix(0.74, 1.16, band) * heat * g * (1.0 + 0.12*n.x)) * glow * 1.85;
+    float glow = pow(heat, 3.3) * pow(g, 2.6) * exp(1.1*n.x + 1.5*n.y - 0.2);
+    light += through * (1.0 - pass) * heatColor(1.22 * pow(heat, 1.25) * g * (1.0 + 0.16*n.x + 0.1*n.y)) * glow * 1.75;
     through *= pass;
   }
 }
 
-float hash13(vec3 p){
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
+vec4 hash4(vec3 p){
+  uvec3 q = uvec3(ivec3(p) + 4096);
+  uint n = q.x*1597334673u ^ q.y*3812015801u ^ q.z*2798796415u;
+  uvec4 v = n * uvec4(1u, 0x9E3779B9u, 0x85EBCA6Bu, 0xC2B2AE35u);
+  v ^= v >> 15; v *= 0x2C1B3C6Du; v ^= v >> 13;
+  return vec4(v & 0xffffu) / 65535.0;
 }
-// Faint stars, thicker along one band that runs behind the hole. They drift
-// slowly, so you can watch them slide around it.
-vec3 stars(vec3 d, float pixel){
-  float a = uTime * 0.006;
-  d = vec3(cos(a)*d.x + sin(a)*d.z, d.y, cos(a)*d.z - sin(a)*d.x);
-  float off = dot(d, normalize(vec3(0.62, 0.78, 0.05))) / 0.13;
-  float least = mix(0.955, 0.87, exp(-off*off));
+// One star per cell on the faces of a cube around the hole. Every star is a
+// small round point on the sky; all stretching comes from the bent rays.
+// "point" is a star's size, "foot" the patch of sky this pixel covers.
+vec3 stars(vec3 d, float point, float foot){
+  vec3 m = abs(d);
+  float face; vec3 n;
+  if (m.x > m.y && m.x > m.z) { n = d.xyz; face = 0.0; }
+  else if (m.y > m.z)         { n = d.yzx; face = 1.0; }
+  else                        { n = d.zxy; face = 2.0; }
+  float s = sign(n.x);
+  vec2 q = atan(n.yz / n.x) * 1.2732395;      // -1..1, evenly spaced
   vec3 sum = vec3(0.0);
   for (int k = 0; k < 2; k++) {
-    float density = k == 0 ? 58.0 : 127.0;
-    vec3 p = d * density, c = floor(p);
-    float pick = hash13(c + 7.0*float(k));
-    if (pick > least) {
-      vec3 at = c + 0.25 + 0.5*vec3(hash13(c+1.7), hash13(c+5.1), hash13(c+9.3));
-      float q = length(p - at);
-      // Never thinner than a pixel, or they flicker.
-      float thin = min(110.0, 0.8 / (pixel*pixel*density*density));
-      float size = hash13(c + 13.7);
-      sum += mix(vec3(1.0,0.82,0.64), vec3(0.74,0.86,1.0), hash13(c+3.3))
-           * exp(-q*q*thin)
-           * (0.25 + 2.6*size*size*size) * (k == 0 ? 1.0 : 0.7) * thin/110.0;
-    }
+    float cells = k == 0 ? 17.0 : 41.0;
+    vec2 c = floor(q * cells);
+    vec4 h = hash4(vec3(c, face + s*4.0 + 16.0*float(k)));
+    if (h.z > (k == 0 ? 0.30 : 0.17)) continue;
+    vec2 at = tan((c + 0.12 + 0.76*h.xy) / cells / 1.2732395);
+    vec3 star = normalize(vec3(1.0, at)) * s;
+    float size = point * (k == 0 ? 1.25 : 0.85);
+    // Where the sky is squeezed below a pixel, widen and dim instead of flickering.
+    float wide = max(size, 0.75*foot);
+    float off = length(star - normalize(n)) / wide;
+    float power = k == 0 ? 0.35 + 1.5*h.w*h.w*h.w : 0.16 + 0.5*h.w*h.w;
+    sum += mix(vec3(1.0,0.84,0.68), vec3(0.78,0.88,1.0), fract(h.w*7.0)) * power * exp(-off*off) * size*size/(wide*wide);
   }
   return sum;
 }
@@ -249,7 +258,7 @@ void main(){
         if (through < 0.01) break;
       }
     }
-    if (r2 > 150.0 && dot(pos, dir) > 0.0) {
+    if (r2 > 143.0 && dot(pos, dir) > 0.0) {
       dir += acc * sqrt(r2) / 3.0; // the little bending still to come, all the way out
       break;
     }
@@ -263,11 +272,23 @@ void main(){
 
   float cover = captured > 0.5 ? 1.0 : 1.0 - through;
   // Our own black sky replaces the page's near the hole, because these stars
-  // are seen along the bent rays.
+  // are seen along the bent rays. They sit on a sphere uFar away: close enough
+  // that the long arcs hug the hole and the far sky stays calm.
+  vec3 heading = normalize(dir);
+  float toward = dot(pos, heading);
+  vec3 seen = normalize(pos + heading * (sqrt(max(toward*toward + uFar*uFar - dot(pos,pos), 0.0)) - toward));
+  // The sky turns about the line from the page's view to the hole, the same way
+  // as the disc, so stars circle along its edge and never move in towards it.
+  const vec3 axis = vec3(0.0, 0.16918, -0.98558);
+  float turn = uTime * 0.018;
+  seen = seen*cos(turn) + cross(axis, seen)*sin(turn) + axis*dot(axis, seen)*(1.0 - cos(turn));
+  float foot = min(sqrt(length(cross(dFdx(seen), dFdy(seen)))), 0.03);
+  float point = 1.15 * pixel * (D + uFar) / uFar;
   float sky = 1.0 - smoothstep(0.62*uReach, uReach, length(px));
-  if (captured < 0.5 && sky > 0.0) light += through * sky * stars(normalize(dir), pixel) / max(uGain, 0.05);
+  if (captured < 0.5 && sky > 0.0) light += through * sky * stars(seen, point, foot) / max(uGain, 0.05);
   cover = mix(cover, 1.0, sky);
-  o = vec4(min(light * uGain, vec3(30.0)), cover);
+  // Coverage above 1 marks the empty black of the hole, which glow must not fog.
+  o = vec4(min(light * uGain, vec3(30.0)), captured > 0.5 ? 1.0 + through : cover);
 }
 `;
 
@@ -331,7 +352,9 @@ void main(){
   // On a narrow stage the disc runs past the canvas; let it thin out there.
   t *= mix(1.0, smoothstep(0.0, 0.10, at.x) * smoothstep(0.0, 0.10, 1.0 - at.x), uEdge);
   vec2 rim = smoothstep(vec2(0.0), vec2(0.16), at) * smoothstep(vec2(0.0), vec2(0.16), 1.0 - at);
-  vec3 glow = texture(uGlow, at).rgb * uBloom * mix(1.0, rim.x*rim.y, uEdge);
+  float hole = clamp(t.a - 1.0, 0.0, 1.0);
+  t.a = min(t.a, 1.0);
+  vec3 glow = texture(uGlow, at).rgb * (1.0 - 0.9*hole) * uBloom * mix(1.0, rim.x*rim.y, uEdge);
   vec3 c = 1.0 - exp(-(t.rgb + glow));
   c = mix(12.92*c, 1.055*pow(max(c, 1e-5), vec3(1.0/2.4)) - 0.055, step(0.0031308, c));
   c = mix(vec3(dot(c, vec3(0.3,0.59,0.11))), c, 1.12);

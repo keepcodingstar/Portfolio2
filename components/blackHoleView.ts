@@ -17,6 +17,8 @@ export interface HoleView {
   look: number;
   /** How far our own sky covers the page around the hole, in view heights. */
   reach: number;
+  /** Radius of the sphere the stars sit on, in horizon radii. */
+  far: number;
   gain: number;
 }
 
@@ -24,7 +26,7 @@ export const REST = { distance: 23, height: 0.17, orbit: 0, look: 0, gain: 1 };
 
 /** The black hole on screen. The warp takes over its camera for the fall. */
 export const liveHole: {
-  current: null | { focal: number; reach: number; setView: (view: HoleView | null) => void };
+  current: null | { focal: number; reach: number; far: number; setView: (view: HoleView | null) => void };
 } = { current: null };
 
 const ramp = (a: number, b: number, t: number) => {
@@ -52,7 +54,8 @@ export function fallView(start: HoleView, t: number, width: number, height: numb
     height: start.height + 0.2 * ramp(0.1, 0.6, t) - 0.12 * ramp(0.7, 1, t),
     orbit: 1.9 * t * t,
     look: Math.PI * ramp(0.76, 0.98, t),
+    far: start.far * Math.pow(12, ramp(0, 0.5, t)),
     reach: start.reach * Math.pow(8, ramp(0.02, 0.42, t)),
-    gain: start.gain * lerp(1, 0.3, ramp(0.25, 0.8, t)),
+    gain: start.gain * lerp(1, 0.22, ramp(0.25, 0.8, t)),
   };
 }

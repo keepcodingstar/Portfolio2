@@ -118,7 +118,7 @@ export const BlackHoleLaser = ({
     const trace = pass(TRACE, {
       uCenter: v2(), uScale: { value: 1 }, uRoll: v2(), uJitter: v2(),
       uEye: { value: new THREE.Vector3() }, uFocal: { value: zoom }, uLook: v2(),
-      uTime: { value: 40 }, uGain: { value: 1 }, uReach: { value: reach }, uAbove: { value: new THREE.Vector3(0, 0, 1) },
+      uTime: { value: 40 }, uGain: { value: 1 }, uReach: { value: reach }, uFar: { value: 12 }, uAbove: { value: new THREE.Vector3(0, 0, 1) },
       uTint: { value: new THREE.Vector3(tint.r, tint.g, tint.b) },
       uNoise: { value: noise.texture }, uNoiseSize: { value: NOISE_SIZE },
     });
@@ -131,6 +131,8 @@ export const BlackHoleLaser = ({
       uBloom: { value: 0 }, uEdge: { value: 1 },
     });
 
+    // The sphere of stars must hold everything the sky covers.
+    const far = Math.max(12, 1.4 * reach * REST.distance / zoom);
     const above = new THREE.Vector3(0, 0, 1);
     let width = 1, height = 1;
     let quality = detail;   // lowered below if frames come in late
@@ -158,7 +160,7 @@ export const BlackHoleLaser = ({
     };
 
     const draw = () => {
-      const v: HoleView = view ?? { ...REST, reach, x: width / 2, y: height / 2, scale: height, roll: 0, focal: zoom };
+      const v: HoleView = view ?? { ...REST, reach, far, x: width / 2, y: height / 2, scale: height, roll: 0, focal: zoom };
       const u = trace.uniforms;
       const sx = traced.width / width;
       u.uCenter.value.set(v.x * sx, (height - v.y) * (traced.height / height));
@@ -168,6 +170,7 @@ export const BlackHoleLaser = ({
       u.uFocal.value = v.focal;
       u.uLook.value.set(Math.cos(v.look), Math.sin(v.look));
       u.uReach.value = v.reach;
+      u.uFar.value = v.far;
       if (view) u.uAbove.value.set(0, 0, 1);
       else u.uAbove.value.copy(above);
       u.uGain.value = v.gain * brightness;
@@ -203,7 +206,7 @@ export const BlackHoleLaser = ({
       f.uTrace.value = history[flip].texture;
       f.uGlow.value = src.texture;
       f.uSize.value.set(canvas.width, canvas.height);
-      f.uBloom.value = 0.16;
+      f.uBloom.value = 0.11;
       f.uEdge.value = view ? 0 : 1;
       final.draw(null);
     };
@@ -255,6 +258,7 @@ export const BlackHoleLaser = ({
     const handle = {
       focal: zoom,
       reach,
+      far,
       setView(next: HoleView | null) {
         const changed = !view !== !next;
         view = next;
