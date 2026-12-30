@@ -57,7 +57,8 @@ npm run build                     # stop the dev server first (shared .next)
 - The sky turns pure black at the apex (`--void`); the canvas draws its own bent stars over the
   page's. After changing the apex, rebake `public/warp/source*.jpg` with `.bh-sky` and the `.orbit` stars hidden.
 - The ray pass is coarser than the screen; RESOLVE rebuilds a full-size picture
-  from jittered frames. Raising the noise texture's anisotropy is very costly.
+  from jittered frames. Anything taken per ray step (a hit
+  point or direction) must be solved along the curve, or the disc's bends turn jagged.
 - The fall is one curve (`fallView`): dive, then the picture shrinks to 1px,
   1s black, reload. `html.from-hole` opens home out of the same black.
 - It is our own take on a colleague's black hole. Don't copy their code or images.

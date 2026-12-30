@@ -103,7 +103,6 @@ export const BlackHoleLaser = ({
       wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping,
     });
     noise.setSize(NOISE_SIZE, NOISE_SIZE);
-    noise.texture.anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy()); // more costs a lot and looks the same
     pass(NOISE, { uSize: { value: NOISE_SIZE } }).draw(noise);
 
     const traced = target();

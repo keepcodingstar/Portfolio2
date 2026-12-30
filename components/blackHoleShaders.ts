@@ -30,7 +30,7 @@ vec2 hash(vec2 p){
   return vec2(n & 0xffffu, n >> 16) / 65535.0;
 }
 // Gradient noise that repeats every "period" cells, so the texture tiles.
-float grad(vec2 p, float period, float seed){
+float grad(vec2 p, vec2 period, float seed){
   vec2 i = floor(p), f = fract(p);
   vec2 w = f*f*f*(f*(f*6.0 - 15.0) + 10.0);
   float v[4];
@@ -41,19 +41,24 @@ float grad(vec2 p, float period, float seed){
   }
   return mix(mix(v[0], v[1], w.x), mix(v[2], v[3], w.x), w.y);
 }
-float fbm(vec2 uv, float period, float seed){
+// Long soft streaks: x runs around the disc, where the gas changes slowly, and
+// y runs outwards, where it is fine. Square detail here would show its texels
+// as dashes once the disc stretches it.
+float fbm(vec2 uv, vec2 period, float seed){
   float sum = 0.0, amp = 0.62;
+  vec2 p = period;
   for (int k = 0; k < 6; k++) {
-    sum += amp * grad(uv * period, period, seed + 37.0 * float(k));
-    period *= 2.0; amp *= 0.62;
+    sum += amp * grad(uv * p, p, seed + 37.0 * float(k));
+    p = vec2(p.x + period.x, p.y * 2.0);
+    amp *= 0.62;
   }
   return sum;
 }
 void main(){
   vec2 uv = gl_FragCoord.xy / uSize;
-  float broad  = fbm(uv, 4.0, 11.0);
-  float medium = fbm(uv, 9.0, 211.0);
-  float ridge  = 0.32 - abs(fbm(uv, 7.0, 419.0));
+  float broad  = fbm(uv, vec2(3.0, 4.0), 11.0);
+  float medium = fbm(uv, vec2(4.0, 9.0), 211.0);
+  float ridge  = 0.32 - abs(fbm(uv, vec2(3.0, 7.0), 419.0));
   o = vec4(0.5 + vec3(broad, medium, ridge) * 0.8, 1.0);
 }
 `;
@@ -79,20 +84,19 @@ out vec4 o;               // light, coverage
 #define PI 3.14159265
 const float DISK_IN = 3.0;
 const float DISK_OUT = 8.6;
+const float NOISE_SIZE = 1024.0; // as in BlackHoleLaser
 const float LIFE = 13.0;  // seconds a generation of threads lives
 
-// Noise over (angle, log radius). "along" and "out" are how much of the disc one
-// pixel covers around the circle and away from the hole. Keeping the two apart
-// matters at the disc's ends, where a pixel is long one way and tiny the other:
-// a single blur size smears the threads there.
-vec4 noiseAt(vec2 p, vec2 freq, float shear, float along, float out_){
-  return textureGrad(uNoise, p, vec2(freq.x*shear, freq.y)*out_, vec2(freq.x*along, 0.0)) * 2.0 - 1.0;
+// Noise over (angle, log radius). The streaks are long and soft around the
+// circle, so only the outward size of a pixel decides how much to blur.
+vec4 noiseAt(vec2 p, float freq, float out_){
+  return textureLod(uNoise, p, log2(max(freq * out_ * NOISE_SIZE, 1e-4))) * 2.0 - 1.0;
 }
 
 // Gas structure at a point: x broad lanes, y fine threads.
 // Inner gas orbits faster, so every pattern is pulled into long trailing
 // threads. Two generations fade in and out in turn, so none winds up forever.
-vec2 threads(float r, float ang, float lift, float along, float out_){
+vec2 threads(float r, float ang, float lift, float out_){
   float lr = log(r);
   float omega = 2.6 * pow(r, -1.5);
   float turn = ang / (2.0*PI);
@@ -105,13 +109,12 @@ vec2 threads(float r, float ang, float lift, float along, float out_){
     float w = 1.0 - abs(2.0*age - 1.0);
     float wound = (omega * (age + 0.35) * LIFE) / (2.0*PI);
     float a = turn - wound;
-    float shear = 1.5 * wound;
     vec2 seed = vec2(0.37*born + 0.51*float(k), 0.73*born + 0.29*float(k));
-    vec4 n1 = noiseAt(vec2(a,     lr*1.7  + lift*0.02) + seed,    vec2(1.0, 1.7),  shear, along, out_);
-    vec4 n2 = noiseAt(vec2(a*2.0, lr*5.6  + lift*0.05) + seed.yx, vec2(2.0, 5.6),  shear, along, out_);
-    vec4 n3 = noiseAt(vec2(a*3.0, lr*15.0 + lift*0.12) - seed,    vec2(3.0, 15.0), shear, along, out_);
+    vec4 n1 = noiseAt(vec2(a,     lr*1.7  + lift*0.02) + seed,    1.7, out_);
+    vec4 n2 = noiseAt(vec2(a*2.0, lr*5.6  + lift*0.05) + seed.yx, 5.6, out_);
+    vec4 n3 = noiseAt(vec2(a*3.0, lr*15.0 + lift*0.12) - seed,    15.0, out_);
     // Hair-fine threads, bent a little by the broad ones so they never look ruled.
-    vec4 n4 = noiseAt(vec2(a*4.0, lr*31.0 + 0.12*n2.x + lift*0.2) - seed.yx, vec2(4.0, 31.0), shear, along, out_);
+    vec4 n4 = noiseAt(vec2(a*4.0, lr*31.0 + 0.12*n2.x + lift*0.2) - seed.yx, 31.0, out_);
     // Towards the rim the gas tears into short wisps.
     sum += w * vec2(n1.x*0.75 + n2.y*0.75 + rag*n3.y*0.25,
                     n2.z*0.35 + (1.0 - 0.45*rag) * (n3.x*0.65 + n3.z*0.65 + n4.x*0.5 + n4.z*0.5));
@@ -145,14 +148,13 @@ void crossDisc(vec3 hit, vec3 dir, float foot, inout vec3 light, inout float thr
     // Which way the pixel is stretched: across the circles or along them.
     float cross_ = abs(dot(normalize(dir.xz), p.xz)) / r;
     float out_ = 0.9 * foot * mix(1.0, slant, cross_) / r;
-    float along = 0.9 * foot * mix(1.0, slant, sqrt(1.0 - min(1.0, cross_*cross_))) / (2.0*PI*r);
-    vec2 n = threads(r, atan(p.z, p.x), z * sign(dir.y), along, out_);
+    vec2 n = threads(r, atan(p.z, p.x), z * sign(dir.y), out_);
     // Fine full circles with thin dark lines between them. Several sizes, none
     // of them broad, or the disc falls apart into a few fat loops.
     float lr = log(r);
-    float lines = noiseAt(vec2(0.77, lr*3.4),  vec2(0.0, 3.4),  0.0, 0.0, out_).x * 1.2
-                + noiseAt(vec2(0.13, lr*6.3),  vec2(0.0, 6.3),  0.0, 0.0, out_).y * 1.2
-                + noiseAt(vec2(0.52, lr*14.0), vec2(0.0, 14.0), 0.0, 0.0, out_).x * 0.8;
+    float lines = noiseAt(vec2(0.77, lr*3.4),  3.4, out_).x * 1.2
+                + noiseAt(vec2(0.13, lr*6.3),  6.3, out_).y * 1.2
+                + noiseAt(vec2(0.52, lr*14.0), 14.0, out_).x * 0.8;
     float fine = 1.0 - smoothstep(4.5, 7.5, r);
     n.x = mix(0.85*n.x, 0.6*n.x, fine);
     n.y += mix(0.55, 1.1, fine) * lines;
@@ -176,7 +178,7 @@ void crossDisc(vec3 hit, vec3 dir, float foot, inout vec3 light, inout float thr
     float heat = pow(DISK_IN / r, 0.85);
     // The far side dims only gently, so it still reads as lit from within.
     float glow = pow(heat, 3.6) * pow(g, 1.7) * exp(1.5*n.x + 1.9*n.y - 1.0);
-    float warm = 1.20 * pow(heat, 1.5) * pow(g, 0.80) * (1.0 + 0.24*n.x + 0.22*n.y);
+    float warm = 1.20 * pow(heat, 1.5) * pow(g, 0.80) * (1.0 + min(0.24*n.x + 0.22*n.y, 0.3));
     light += through * (1.0 - pass) * heatColor(warm) * glow * 1.75;
     through *= pass;
   }
@@ -270,29 +272,50 @@ void main(){
   vec3 light = vec3(0.0);
   float through = 1.0, captured = 0.0, path = 0.0;
   int hits = 0;
-  // Close in, the third image of the disc is thinner than a pixel and breaks
-  // into dots. The ring of light below stands in for it.
-  int most = D > 14.0 ? 3 : 2;
+  bool turned = false;     // has the ray doubled back yet
+  // The third image of the disc is thinner than a pixel and breaks into dots.
+  // The ring of light below stands in for it.
+  const int most = 2;
   vec3 acc = -1.5*h2*pos / pow(dot(pos,pos), 2.5);
   for (int i = 0; i < 120; i++) {
     float r = length(pos);
     // Long strides far out, short ones where light bends hard.
     float dt = r * mix(0.065, 0.17, smoothstep(2.0, 9.0, r));
-    vec3 prev = pos;
+    vec3 prev = pos, was = dir;
     vec3 mid = dir + 0.5*dt*acc;
     pos += mid*dt;
     float r2 = dot(pos,pos);
     acc = -1.5*h2*pos / (r2*r2*sqrt(r2));
     dir = mid + 0.5*dt*acc;
     path += dt;
+    turned = turned || dot(aim, dir) < 0.0;
     if (r2 < 1.0) { captured = 1.0; break; }
     if (prev.y*pos.y < 0.0 && hits < most) {
-      vec3 hit = mix(prev, pos, prev.y/(prev.y - pos.y));
+      // Where the curved path meets the disc, and its direction there. Taking
+      // either from the whole step makes them jump from one step to the next,
+      // which cuts every thread at the bends into dashes.
+      float at = prev.y/(prev.y - pos.y);
+      vec3 m0 = was*dt, m1 = dir*dt, c2 = 3.0*(pos - prev) - 2.0*m0 - m1, c3 = 2.0*(prev - pos) + m0 + m1;
+      for (int n = 0; n < 3; n++) {
+        float slope = m0.y + at*(2.0*c2.y + at*3.0*c3.y);
+        if (abs(slope) < 1e-6) break;
+        at = clamp(at - (prev.y + at*(m0.y + at*(c2.y + at*c3.y)))/slope, 0.0, 1.0);
+      }
+      vec3 hit = prev + at*(m0 + at*(c2 + at*c3));
+      vec3 way = normalize(m0 + at*(2.0*c2 + at*3.0*c3)); // its direction right there
       float rr = dot(hit.xz, hit.xz);
       if (rr > 5.0 && rr < 150.0) {
         // Bent light squeezes more of the disc into each pixel.
-        float squeeze = 1.0 + 5.0*(1.0 - dot(aim, normalize(mid)));
-        crossDisc(hit, normalize(mid), pixel*path*(hits > 1 ? 6.0 : squeeze), light, through);
+        float squeeze = 1.0 + 5.0*(1.0 - dot(aim, way));
+        vec4 before = vec4(light, through);
+        crossDisc(hit, way, pixel*path*squeeze, light, through);
+        // Light that has nearly circled the hole lands anywhere: the least
+        // difference between two pixels throws it across the disc. It would
+        // show as grit on the ring of light, so it fades out there.
+        if (along < 0.0 && turned) {
+          vec4 kept = mix(before, vec4(light, through), smoothstep(2.62, 2.70, b));
+          light = kept.rgb; through = kept.a;
+        }
         hits++;
         if (through < 0.01) break;
       }
@@ -320,6 +343,8 @@ void main(){
   if (captured < 0.5) {
     // Inside that ring the light is swallowed or thrown aside: keep it empty.
     float clear = 1.0 - smoothstep(0.35, 0.42, bent);
+    // Rays that wind right around the hole come out looking barely bent.
+    if (along < 0.0) clear *= smoothstep(3.6, 4.2, b);
     // The disc hides what is behind it, even where the gas is thin.
     clear *= smoothstep(0.90, 1.0, through);
     // A star dead centre would light the whole ring at once and give it away.
