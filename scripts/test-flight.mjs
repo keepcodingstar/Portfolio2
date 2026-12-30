@@ -88,8 +88,10 @@ test('the arc keeps depth changes over and behind the prints', () => {
     assert.equal(track(behind).blend, 1);
     assert.ok(track(behind).scale < .85 && track(over).scale > 1.1);
     // A crossing banks into its direction of travel.
-    const crossing = track((behind+over)/2);
-    assert.ok(crossing.bank < 0);
+    const mid = (behind+over)/2;
+    const crossing = track(mid);
+    assert.ok(Math.sign(crossing.bank) === Math.sign(track(mid+.01).x-track(mid-.01).x));
+    assert.ok(Math.abs(crossing.bank) > 1);
     let last = track(start);
     for (let q = start + .01; q <= end; q += .01) {
       const next = track(q);
@@ -122,25 +124,31 @@ test('the shuttle coasts into a pause and levels its wings across frame rates', 
   }
 });
 
-test('one projectile arc reaches the final approach without reversing direction', () => {
+test('the route weaves left and right through the story, then lines up for the approach', () => {
   for (const phone of [false,true]) {
-    const track = q => storyPass(q,phone,phone ? 100/159 : 100/39);
-    const start = phone ? 3.3 : 1.3;
-    const end = phone ? 10.18 : 9.9;
-    let prev = track(start), distance = 0;
+    const ratio = phone ? 100/159 : 100/39;
+    const track = q => storyPass(q,phone,ratio);
+    const [start, end] = phone ? [3.65, 10.18] : [1.65, 9.9];
+    let prev = track(start), reversals = 0, lastDir = 0, minX = prev.x, maxX = prev.x;
     for (let q=start+.01;q<=end;q+=.01) {
       const sample = track(q);
-      distance += Math.abs(sample.x-prev.x);
-      assert.ok(sample.x<=prev.x);
-      assert.ok(sample.bank<=0 && sample.bank>=-10);
-      assert.ok(Math.abs(sample.x-prev.x)<.07);
+      const dir = Math.sign(Math.round((sample.x-prev.x)*1e4));
+      if (dir && lastDir && dir !== lastDir) reversals++;
+      if (dir) lastDir = dir;
+      minX = Math.min(minX,sample.x); maxX = Math.max(maxX,sample.x);
+      // Smooth turns, and the nose never leans past a gentle angle.
+      assert.ok(Math.abs(sample.x-prev.x) < 1.2);
+      assert.ok(Math.abs(sample.bank) < 45);
       prev = sample;
     }
-    assert.ok(Math.abs(distance-(phone ? 2 : 16))<.001);
+    // Desktop swings across both halves of the screen; the phone sways in its margin.
+    assert.ok(reversals >= (phone ? 4 : 5));
+    if (phone) assert.ok(minX > 75 && maxX < 94);
+    else assert.ok(minX < 30 && maxX > 70);
+    // It finishes level, ready for the black hole's approach.
+    assert.equal(prev.bank,0);
     const park = portalPass(prev.x,.2,0,phone,phone ? .46 : 1.6,.12,1,0);
-    assert.equal(park.x,phone ? 55 : prev.x);
-    assert.ok(park.x <= prev.x && park.x > 50);
-    assert.equal(Math.abs(prev.bank),0);
+    assert.equal(park.x,phone ? 55 : 52);
   }
 });
 
