@@ -18,8 +18,8 @@ export interface BlackHoleLaserProps {
   style?: CSSProperties;
   /** Resolution of the ray pass, relative to CSS px. */
   detail?: number;
-  /** Bend the page's star pattern around the hole. */
-  lensStars?: boolean;
+  /** How far our own black, starry sky covers the page, in stage heights. */
+  reach?: number;
   /** The stage hangs over the top of the page, so skip what no one can see. */
   atPageTop?: boolean;
   /** Tint of the disc's amber. */
@@ -43,7 +43,7 @@ export const BlackHoleLaser = ({
   className,
   style,
   detail = 0.8,
-  lensStars = false,
+  reach = 4,
   atPageTop = false,
   color = '#f0c886',
   brightness = 1,
@@ -113,14 +113,12 @@ export const BlackHoleLaser = ({
     const glow = Array.from({ length: GLOW_LEVELS }, () => target());
     const glowUp = Array.from({ length: GLOW_LEVELS - 1 }, () => target());
 
-    const stars = lensStars ? new THREE.TextureLoader().load('/journey/stars.svg') : null;
-    if (stars) stars.wrapS = stars.wrapT = THREE.RepeatWrapping;
     const tint = new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace);
 
     const trace = pass(TRACE, {
       uCenter: v2(), uScale: { value: 1 }, uRoll: v2(), uJitter: v2(),
       uEye: { value: new THREE.Vector3() }, uFocal: { value: zoom }, uLook: v2(),
-      uTime: { value: 40 }, uGain: { value: 1 }, uSky: { value: 0 }, uAbove: { value: new THREE.Vector3(0, 0, 1) },
+      uTime: { value: 40 }, uGain: { value: 1 }, uReach: { value: reach }, uAbove: { value: new THREE.Vector3(0, 0, 1) },
       uTint: { value: new THREE.Vector3(tint.r, tint.g, tint.b) },
       uNoise: { value: noise.texture }, uNoiseSize: { value: NOISE_SIZE },
     });
@@ -128,9 +126,9 @@ export const BlackHoleLaser = ({
     const down = pass(DOWN, { uSrc: { value: traced.texture }, uTexel: v2(), uSize: v2() });
     const up = pass(UP, { uSrc: { value: traced.texture }, uBase: { value: traced.texture }, uTexel: v2(), uSize: v2() });
     const final = pass(FINAL, {
-      uTrace: { value: traced.texture }, uGlow: { value: traced.texture }, uStars: { value: stars },
-      uSize: v2(), uCenter: v2(), uDpr: { value: pageDpr }, uFade: { value: 1 },
-      uLens: { value: 0 }, uBloom: { value: 0 }, uEdge: { value: 1 },
+      uTrace: { value: traced.texture }, uGlow: { value: traced.texture },
+      uSize: v2(), uFade: { value: 1 },
+      uBloom: { value: 0 }, uEdge: { value: 1 },
     });
 
     const above = new THREE.Vector3(0, 0, 1);
@@ -160,7 +158,7 @@ export const BlackHoleLaser = ({
     };
 
     const draw = () => {
-      const v: HoleView = view ?? { ...REST, x: width / 2, y: height / 2, scale: height, roll: 0, focal: zoom };
+      const v: HoleView = view ?? { ...REST, reach, x: width / 2, y: height / 2, scale: height, roll: 0, focal: zoom };
       const u = trace.uniforms;
       const sx = traced.width / width;
       u.uCenter.value.set(v.x * sx, (height - v.y) * (traced.height / height));
@@ -169,7 +167,7 @@ export const BlackHoleLaser = ({
       u.uEye.value.set(v.distance, v.height, v.orbit);
       u.uFocal.value = v.focal;
       u.uLook.value.set(Math.cos(v.look), Math.sin(v.look));
-      u.uSky.value = v.sky;
+      u.uReach.value = v.reach;
       if (view) u.uAbove.value.set(0, 0, 1);
       else u.uAbove.value.copy(above);
       u.uGain.value = v.gain * brightness;
@@ -205,8 +203,6 @@ export const BlackHoleLaser = ({
       f.uTrace.value = history[flip].texture;
       f.uGlow.value = src.texture;
       f.uSize.value.set(canvas.width, canvas.height);
-      f.uCenter.value.set(canvas.width / 2, canvas.height / 2);
-      f.uLens.value = stars && !view ? 1 : 0;
       f.uBloom.value = 0.16;
       f.uEdge.value = view ? 0 : 1;
       final.draw(null);
@@ -258,6 +254,7 @@ export const BlackHoleLaser = ({
     let lastView = 0;
     const handle = {
       focal: zoom,
+      reach,
       setView(next: HoleView | null) {
         const changed = !view !== !next;
         view = next;
@@ -276,7 +273,6 @@ export const BlackHoleLaser = ({
       cancelAnimationFrame(resizeRaf);
       ro.disconnect();
       io.disconnect();
-      stars?.dispose();
       [noise, traced, ...history, ...glow, ...glowUp].forEach(t => t.dispose());
       materials.forEach(m => m.dispose());
       geometry.dispose();
@@ -284,7 +280,7 @@ export const BlackHoleLaser = ({
       renderer.forceContextLoss();
       canvas.remove();
     };
-  }, [detail, lensStars, atPageTop, color, brightness, flowSpeed, zoom]);
+  }, [detail, reach, atPageTop, color, brightness, flowSpeed, zoom]);
 
   return (
     <div

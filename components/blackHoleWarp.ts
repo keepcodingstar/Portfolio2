@@ -220,7 +220,7 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
     const tilt = new DOMMatrixReadOnly(getComputedStyle(bhStage).transform);
     const start: HoleView = {
       ...REST, x: holeX, y: holeY, scale: bhStage.offsetHeight,
-      roll: -Math.atan2(tilt.b, tilt.a), focal: live.focal,
+      roll: -Math.atan2(tilt.b, tilt.a), focal: live.focal, reach: live.reach,
     };
     const originalStyle = bhStage.getAttribute('style');
     const home = document.createComment('black hole');

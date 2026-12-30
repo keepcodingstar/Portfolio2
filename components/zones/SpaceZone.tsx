@@ -624,6 +624,8 @@ export default function SpaceZone() {
         const focus = (.42+.58*(1-smooth((off-.3)/.38))).toFixed(3);
         for (const wrapper of wrappers) if (wrapper.style.opacity!==focus) wrapper.style.opacity=focus;
       });
+      // The sky goes from navy to pure black as the hole comes into view.
+      css.setProperty('--void',String(smooth(capture/.7)));
       css.setProperty('--dark',String(.06+.78*smooth((bottom/height-.60)/.94)+.16*smooth(progress/.45)));
       css.setProperty('--sky-in',String(smooth((launch-.05)/.75)));
       // Feather the story sky into the hero wherever the rail ends on screen,

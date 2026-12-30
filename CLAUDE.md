@@ -45,11 +45,13 @@ npm run build                     # stop the dev server first (shared .next)
 
 ## The black hole
 
-- `BlackHoleLaser.tsx` runs the passes in `blackHoleShaders.ts` (ray-bent disc,
+- `BlackHoleLaser.tsx` runs the passes in `blackHoleShaders.ts` (ray-bent disc and stars,
   frame blending, glow). `detail` is the ray pass resolution; it lowers itself on
   slow GPUs. Pixels above the page's top edge are skipped (`atPageTop`).
 - Clicking the tape (`blackHoleWarp.ts`) hands the same canvas a camera path,
   `fallView` in `blackHoleView.ts`. Its first frame must match the page's view.
+- The sky turns pure black at the apex (`--void`); within `reach` the canvas draws its own bent stars over
+  the page's. After changing the apex, rebake `public/warp/source*.jpg` with `.bh-stage` hidden.
 - It is our own take on a colleague's black hole. Don't copy their code or images.
 
 ## Shuttle flight (must be preserved)

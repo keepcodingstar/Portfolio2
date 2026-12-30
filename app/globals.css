@@ -2059,10 +2059,10 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 @media(prefers-reduced-motion:reduce){.story-flight {z-index:0}}
 .orbit,.orbit::after,.orbit::before,.ascent {position:absolute;inset:0;pointer-events:none}
 .ascent {overflow:hidden;opacity:var(--sky-in);mask-image:linear-gradient(black calc(100% - var(--seam)),transparent);background:linear-gradient(#102f60,#2766aa 63%,var(--zenith,#a2d8ff))}
-.orbit {background:radial-gradient(ellipse at 42% 106%,#142545,#050918 64%,#02040c);opacity:var(--dark)}
+.orbit {background:linear-gradient(rgb(0 0 0/var(--void,0)) 0 0),radial-gradient(ellipse at 42% 106%,#142545,#050918 64%,#02040c);opacity:var(--dark)}
 .orbit::after {opacity:calc(.74 * var(--space-stars,0));mask-image:none;background-image:url(/journey/stars-space.svg);background-position:0 var(--stars-y)}
 /* A faint nebula drifting slower than the stars adds a third depth plane. */
-.haze {position:absolute;inset:-40% 0;pointer-events:none;opacity:calc(.55 * var(--space-stars,0));
+.haze {position:absolute;inset:-40% 0;pointer-events:none;opacity:calc(.55 * var(--space-stars,0) * (1 - var(--void,0)));
   background:radial-gradient(ellipse 38% 22% at 18% 30%,#3b4fa833,transparent 70%),radial-gradient(ellipse 30% 18% at 82% 62%,#6a3f9a26,transparent 70%),radial-gradient(ellipse 44% 26% at 40% 88%,#1f6f9a22,transparent 70%);
   translate:0 calc(var(--haze-y,0px) * .5 - 20%)}
 .story-chapter {transition:none}

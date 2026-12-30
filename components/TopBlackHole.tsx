@@ -13,7 +13,7 @@ export default function TopBlackHole({near,enter}:{near:boolean;enter:()=>void})
       </p>
 
       <div className="bh-stage">
-        {near && <BlackHoleLaser zoom={1.32} lensStars atPageTop />}
+        {near && <BlackHoleLaser zoom={1.32} reach={0.49} atPageTop />}
       </div>
 
       {/* Scribbled margin note nudging visitors away from the hole, with a
