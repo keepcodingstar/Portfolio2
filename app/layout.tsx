@@ -16,8 +16,8 @@ const SITE_DESCRIPTION =
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Sameer Kapil Designs — Product Designer (UX/UI) Portfolio',
-    template: '%s — Sameer Kapil Designs',
+    default: 'Sameer Kapil Designs | Product Designer (UX/UI) Portfolio',
+    template: '%s | Sameer Kapil Designs',
   },
   description: SITE_DESCRIPTION,
   applicationName: 'Sameer Kapil Designs — Portfolio',
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: SITE_URL,
     siteName: 'Sameer Kapil Designs',
-    title: 'Sameer Kapil Designs — Product Designer (UX/UI) Portfolio',
+    title: 'Sameer Kapil Designs | Product Designer (UX/UI) Portfolio',
     description: SITE_DESCRIPTION,
     images: [
       {
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Sameer Kapil Designs — Product Designer (UX/UI)',
+    title: 'Sameer Kapil Designs | Product Designer (UX/UI)',
     description: SITE_DESCRIPTION,
     images: ['/brand/logo.jpg'],
   },
