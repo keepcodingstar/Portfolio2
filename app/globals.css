@@ -2280,12 +2280,13 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .bh-caution:disabled {pointer-events:none}
 .cloudfield::before {
   content:"";position:absolute;inset:0;opacity:var(--climb,0);
-  background:linear-gradient(165deg,#071938 0%,color-mix(in srgb,var(--zenith),#102c63 48%) 45%,var(--upper) 88%,var(--horizon));
+  /* A gentle deepening of the same sky, not a navy band: space itself
+     arrives later and evenly through .orbit. */
+  background:linear-gradient(165deg,color-mix(in srgb,var(--zenith),#102c63 22%),var(--zenith) 55%,color-mix(in srgb,var(--zenith),var(--upper) 60%));
 }
 .cloudfield>div {filter:brightness(calc(1 - var(--climb,0)*var(--stars,0)*.61 - var(--cloud-dim,0))) sepia(calc(.19*var(--sunset,0)*var(--climb,0)))}
-/* The story's own sky: the clock's colours with almost no vertical change,
-   so it never reads as a gradient band. Space fades in over it (--dark). */
-.ascent {background:linear-gradient(color-mix(in srgb,var(--zenith,#2f86d6),var(--upper,#57a6e6) 45%),var(--upper,#57a6e6))}
+/* No sky of its own: the hero's live sky and clouds show through the story. */
+.ascent {background:none}
 .cloudfield>div {opacity:calc(1 - var(--shade,0)*.52 - var(--cloud-fade,0))}
 .story-note {text-shadow:0 1px 6px #0b204daa,0 3px 16px #041d4c55}
 .corridor {background:#030409;overflow:hidden;isolation:isolate}
