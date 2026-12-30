@@ -33,7 +33,6 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
     let x=0,y=0,vx=0,vy=0,spin=0,omega=0,pressed=-10000;
     let pointer:number|undefined, startX=0,startY=0,px=0,py=0,stamp=0,dragged=false;
     let lastDraw=-Infinity;
-    let minX=0,maxX=0,minY=0,maxY=0;
     let lastX=0,lastY=0;
     // x/y are the resting point in page space. A throw moves that point
     // permanently for this visit. Ambient drift is only a visual offset.
@@ -42,12 +41,6 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
     let target:{x:number;y:number;radius:number}|undefined;
     let width=innerWidth,height=innerHeight;
     observer.observe(node);
-    function bounds(){
-      const r=node.getBoundingClientRect();
-      const pad=Math.min(88,r.width*.42,innerWidth*.22);
-      minX=lastX-r.left-r.width*.5+pad; maxX=minX+innerWidth-2*pad;
-      minY=lastY-r.top-r.height*.5+pad; maxY=minY+innerHeight-2*pad;
-    }
     // Both the hole and the item live on the rail. Their relative centres
     // stay fixed during scrolling, so measure once per throw, outside the RAF.
     function aim(){
@@ -93,7 +86,6 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
     }
     node.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0||pointer!==undefined)return;
-      bounds();
       target=undefined;
       pointer=e.pointerId;
       dragged=false;
@@ -112,7 +104,8 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
       const dx=e.clientX-px,dy=e.clientY-py;
       vx=.32*vx+.68*clamp(dx/dt,-2.8,2.8);
       vy=.32*vy+.68*clamp(dy/dt,-2.8,2.8);
-      x=clamp(x+dx,minX,maxX);y=clamp(y+dy,minY,maxY);
+      // No walls: an object can be dragged past the edge of the screen.
+      x+=dx;y+=dy;
       px=e.clientX;py=e.clientY;stamp=e.timeStamp;
       schedule();
     },{signal});
@@ -143,9 +136,8 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
     function resize(){
       if(displaced && !node.inert){
         target=undefined;
-        // A viewport change must not strand a dragged object beyond the edge.
-        bounds();
-        x=clamp(x*innerWidth/width,minX,maxX);
+        // Keep a thrown object at the same relative spot, on or off screen.
+        x*=innerWidth/width;
         y*=innerHeight/height;
         vx=vy=omega=0;
         lastX=x; lastY=y;
@@ -175,8 +167,7 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
           x+=vx*travel;y+=vy*travel;spin+=omega*travel;
           vx*=decay;vy*=decay;omega*=decay;
           if(capture())return;
-          if(x<minX||x>maxX){vx*=-.46;x=clamp(x,minX,maxX);}
-          if(y<minY||y>maxY){vy*=-.46;y=clamp(y,minY,maxY);}
+          // A throw keeps going past the screen edge instead of bouncing back.
           if(Math.hypot(vx,vy)<.002)vx=vy=omega=0;
         }else{
           vx=vy=omega=0;
