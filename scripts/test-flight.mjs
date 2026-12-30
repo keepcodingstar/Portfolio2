@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { paperCurve } from '../components/zones/paperFlight.ts';
-import { createFlightPath, createStoryGlide, orbitalTrack, portalPass, returnPass, storyPass } from '../components/zones/flightPath.ts';
+import { createFlightPath, createStoryGlide, orbitalTrack, portalPass, returnPass, setRoute, storyPass } from '../components/zones/flightPath.ts';
 
 function flight() {
   const advance = createFlightPath();
@@ -80,6 +80,7 @@ test('the shuttle eases left after launch and keeps climbing throughout orbit', 
 });
 
 test('the arc keeps depth changes over and behind the prints', () => {
+  setRoute(1);
   for (const [phone, ratio] of [[false,100/39], [false,100/44], [true,100/159]]) {
     const track = q => storyPass(q, phone, ratio);
     const [start, end, behind, over] = phone ? [3.65, 11.15, 5.75, 6.75] : [1.65, 10.5, 5.27, 6.3];
@@ -88,10 +89,10 @@ test('the arc keeps depth changes over and behind the prints', () => {
     assert.equal(track(behind).blend, 1);
     assert.ok(track(behind).scale < .85 && track(over).scale > 1.1);
     // A crossing banks into its direction of travel.
-    const mid = (behind+over)/2;
-    const crossing = track(mid);
-    assert.ok(Math.sign(crossing.bank) === Math.sign(track(mid+.01).x-track(mid-.01).x));
-    assert.ok(Math.abs(crossing.bank) > 1);
+    for (let q = start + .05; q <= end; q += .05) {
+      const pass = track(q), dx = track(q+.01).x-track(q-.01).x;
+      if (Math.abs(dx) > .02) assert.equal(Math.sign(pass.bank), Math.sign(dx));
+    }
     let last = track(start);
     for (let q = start + .01; q <= end; q += .01) {
       const next = track(q);
@@ -105,6 +106,7 @@ test('the arc keeps depth changes over and behind the prints', () => {
 });
 
 test('the shuttle coasts into a pause and levels its wings across frame rates', () => {
+  setRoute(1);
   for (const phone of [false,true]) {
     const ratio = phone ? 100/159 : 100/39;
     for (const fps of [30,60,120]) {
@@ -113,7 +115,8 @@ test('the shuttle coasts into a pause and levels its wings across frame rates', 
       const fly = (chapter,active=true) => glide(chapter,phone,ratio,time+=1000/fps,active);
       for (let i=0;i<=fps;i++) moving = fly(4.04+.52*i/fps);
       const coast = fly(4.56);
-      assert.ok(coast.moving && coast.x < moving.x && moving.bank < -.05);
+      const heading = Math.sign(storyPass(4.56,phone,ratio).x-storyPass(4.04,phone,ratio).x);
+      assert.ok(coast.moving && (coast.x-moving.x)*heading > 0 && moving.bank*heading > .05);
       let rest;
       for (let i=0;i<fps;i++) rest = fly(4.56);
       assert.ok(!rest.moving && Math.abs(rest.bank)<5 && Math.abs(rest.roll)<.01);
@@ -124,32 +127,42 @@ test('the shuttle coasts into a pause and levels its wings across frame rates', 
   }
 });
 
-test('the route weaves left and right through the story, then lines up for the approach', () => {
-  for (const phone of [false,true]) {
-    const ratio = phone ? 100/159 : 100/39;
-    const track = q => storyPass(q,phone,ratio);
-    const [start, end] = phone ? [3.65, 10.18] : [1.65, 9.9];
-    let prev = track(start), reversals = 0, lastDir = 0, minX = prev.x, maxX = prev.x;
-    for (let q=start+.01;q<=end;q+=.01) {
-      const sample = track(q);
-      const dir = Math.sign(Math.round((sample.x-prev.x)*1e4));
-      if (dir && lastDir && dir !== lastDir) reversals++;
-      if (dir) lastDir = dir;
-      minX = Math.min(minX,sample.x); maxX = Math.max(maxX,sample.x);
-      // Smooth turns, and the nose never leans past a gentle angle.
-      assert.ok(Math.abs(sample.x-prev.x) < 1.2);
-      assert.ok(Math.abs(sample.bank) < 45);
-      prev = sample;
+test('each visit gets a calm random route that sweeps left, curves through chapters 6 to 9 and lines up for the approach', () => {
+  const patterns = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    setRoute(seed);
+    for (const phone of [false,true]) {
+      const ratio = phone ? 100/159 : 100/39;
+      const track = q => storyPass(q,phone,ratio);
+      const [start, end] = phone ? [3.65, 10.18] : [1.65, 9.9];
+      let prev = track(start), minX = prev.x, maxX = prev.x, lastDir = 0, late = 0, turns = 0;
+      for (let q=start+.01;q<=end;q+=.01) {
+        const sample = track(q);
+        const dir = Math.sign(Math.round((sample.x-prev.x)*1e4));
+        if (dir && lastDir && dir !== lastDir) { turns++; if (q > 6 && q < 9) late++; }
+        if (dir) lastDir = dir;
+        minX = Math.min(minX,sample.x); maxX = Math.max(maxX,sample.x);
+        // Long, gentle sweeps: slow sideways travel and a shallow lean.
+        assert.ok(Math.abs(sample.x-prev.x) < .45);
+        assert.ok(Math.abs(sample.bank) < 25);
+        prev = sample;
+      }
+      if (phone) assert.ok(minX > 78 && maxX < 92 && turns <= 3);
+      else {
+        assert.ok(minX < 40 && maxX > 58, 'swings out to the left and back');
+        assert.ok(turns >= 2 && turns <= 4, 'a few sweeps, not a zigzag');
+        assert.ok(late >= 1, 'still curving through chapters 6 to 9');
+        patterns.add(Math.round(track(5.2).x/10));
+      }
+      assert.equal(prev.bank,0);
+      const park = portalPass(prev.x,.2,0,phone,phone ? .46 : 1.6,.12,1,0);
+      assert.equal(park.x,phone ? 55 : 52);
     }
-    // Desktop swings across both halves of the screen; the phone sways in its margin.
-    assert.ok(reversals >= (phone ? 4 : 5));
-    if (phone) assert.ok(minX > 75 && maxX < 94);
-    else assert.ok(minX < 30 && maxX > 70);
-    // It finishes level, ready for the black hole's approach.
-    assert.equal(prev.bank,0);
-    const park = portalPass(prev.x,.2,0,phone,phone ? .46 : 1.6,.12,1,0);
-    assert.equal(park.x,phone ? 55 : 52);
   }
+  assert.ok(patterns.size > 1, 'routes differ between visits');
+  // A pinned seed retraces the same line.
+  setRoute(7); const a = storyPass(5.5,false,100/39).x;
+  setRoute(7); assert.equal(storyPass(5.5,false,100/39).x, a);
 });
 
 test('the final turn flows into the warp and converges on the portal centre', () => {

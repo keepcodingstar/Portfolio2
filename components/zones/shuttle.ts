@@ -229,6 +229,16 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   // Air loads excite a damped spring. A burst of scrolling imparts energy;
   // the small residual bank and heave settle without an idle render loop.
   let frame = 0, previous = 0, energy = 0, roll = 0, rate = 0;
+  // In space the main engines never go out. Scrolling opens the throttle;
+  // it holds for a beat after the scroll stops, then eases back to cruise.
+  let boost = 0, pushed = -Infinity, onScreen = true, cruising = false;
+  const sight = new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    if (onScreen && cruising && !frame) frame = requestAnimationFrame(draw);
+  });
+  sight.observe(host);
+  const wake = () => { if (!document.hidden && onScreen && cruising && !frame) frame = requestAnimationFrame(draw); };
+  document.addEventListener('visibilitychange', wake, { signal });
   let pose: FlightPose = { turn:0, release:0, separation:0, progress:0, capture:0, launch:0, bank:0, still:true };
   function draw(now: number) {
     frame = 0;
@@ -290,7 +300,15 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
     pivot.scale.setScalar(1+clearance*.37);
     pivot.position.set(0, load*(.45*Math.sin(t*27)+.18*Math.sin(t*46)),0);
     const power = still || turn || separation || pose.stall ? 0 : pose.enginePower ?? 0;
-    main.fire(power, 17 + load*1.8*Math.sin(t*39));
+    const throttle = now - pushed < 550 ? 1 : 0;
+    boost += (throttle-boost)*(1-Math.exp(-dt/(throttle > boost ? .12 : .95)));
+    // Cruise once the tank has drifted clear, until the hole takes the ship.
+    const cruise = turn || pose.stall || pose.drift !== undefined ? 0
+      : ease(separation,.45,1) * (1-ease(capture,0,.35));
+    cruising = cruise > 0 && !still;
+    const flicker = still ? 1 : 1 + .07*Math.sin(t*23) + .05*Math.sin(t*41+1.3);
+    const burn = cruise * (.34 + .5*boost) * flicker;
+    main.fire(Math.max(power, burn), power > burn ? 17 + load*1.8*Math.sin(t*39) : 10 + 8*boost);
     boosters.fire(release ? 0 : power*(1-ease(p,.097,.12)), 22 + load*1.6*Math.cos(t*31));
     if (pose.stall) {
       // Screen-space heading comes from the host. Tilt about the wings
@@ -303,12 +321,14 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
       pivot.scale.setScalar(1.22+.12*Math.cos(d));
     }
     renderer.render(scene,camera);
-    if (energy>0 || roll!==0 || rate!==0) frame=requestAnimationFrame(draw);
+    if (energy>0 || roll!==0 || rate!==0 || (cruising && onScreen && !document.hidden))
+      frame=requestAnimationFrame(draw);
   }
 
   host.appendChild(renderer.domElement);
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame);
+    sight.disconnect();
     renderer.domElement.remove();
     scene.traverse(obj=>{
       if(obj instanceof Mesh){
@@ -327,6 +347,7 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
         pose.bank===next.bank && pose.wing===next.wing && next.still===pose.still && pose.turn===next.turn &&
         pose.enginePower===next.enginePower && pose.release===next.release && pose.separation===next.separation) return;
     energy = Math.min(1,energy+delta*38);
+    if (delta) pushed = performance.now();
     pose=next;
     // The host is moving this frame. A deferred render would aim at the
     // previous frame's centre during the fastest part of the plunge.

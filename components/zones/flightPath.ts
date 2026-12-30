@@ -200,22 +200,53 @@ export function orbitalTrack(altitude: number, flight: number, phone: boolean, t
   return { heading, climbY };
 }
 
-// The lateral route weaves left and right through the chapters: over far
-// prints, behind near ones, and through the gaps beside the copy. Knots are
-// [chapter, x %]; the curve turns smoothly at each reversal. The first knot
-// matches the orbital heading where the story takes over, and the last one
-// lines up with the black hole's approach.
+// The lateral route: a few long, gentle sweeps through the chapters, picked
+// at random once per visit (scrolling back retraces the same line). Each
+// pattern swings out to the left at least once and curves through chapters
+// 6 to 9. Turning points sit beside the copy, never behind it. Knots are
+// [chapter, x %]: the first matches the orbital heading where the story takes
+// over, the last lines up with the black hole's approach. ?route=<n> pins one.
 type Knot = readonly [chapter: number, x: number];
-const route: Knot[] = [
-  [1.65, 68], [2.45, 66], [3.1, 55], [3.7, 49], [4.25, 56],
-  [5.3, 25], [6.2, 76], [7.3, 31], [8.0, 44], [8.55, 52],
+type Swing = readonly [chapter: number, spread: number, low: number, high: number];
+const patterns: Swing[][] = [
+  [[3.3,.12,30,38], [6.2,.12,62,70], [7.35,.1,38,46]],
+  [[5.15,.12,28,36], [6.6,.12,60,68]],
+  [[4.9,.12,30,37], [6.4,.1,60,68], [7.6,.1,40,46]],
 ];
-// Phone copy fills the middle, so the route sways inside the right margin.
-const phoneRoute: Knot[] = [
-  [3.65, 86], [4.6, 80], [5.75, 89], [6.75, 81], [7.8, 89], [8.8, 82], [9.2, 86],
-];
+// mulberry32: small, well mixed even for neighbouring seeds.
+function generator(seed:number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function pickRoute(seed:number): { wide: Knot[]; narrow: Knot[] } {
+  const random = generator(seed);
+  const between = (low:number, high:number) => low + (high-low)*random();
+  const pattern = patterns[Math.floor(random()*patterns.length)];
+  const wide: Knot[] = [[1.65, 68],
+    ...pattern.map(([q,spread,low,high]) => [q+between(-spread,spread), between(low,high)] as const),
+    [8.55, 52]];
+  // Phone copy fills the middle, so the route sways inside the right margin.
+  const narrow: Knot[] = [[3.65, 86], [between(4.5,5.2), between(81,83)],
+    [between(6.3,7.0), between(87,89)], [9.2, 86]];
+  return { wide, narrow };
+}
+function initialSeed() {
+  if (typeof location !== 'undefined') {
+    const pinned = Number(new URLSearchParams(location.search).get('route'));
+    if (Number.isInteger(pinned) && pinned > 0) return pinned;
+  }
+  return 1 + Math.floor(Math.random()*1e9);
+}
+let route = pickRoute(initialSeed());
+/** Choose the route for this visit (tests and ?route=<n> use a fixed seed). */
+export function setRoute(seed:number) { route = pickRoute(seed); }
 function arc(chapter:number, phone:boolean) {
-  const knots = phone ? phoneRoute : route;
+  const knots = phone ? route.narrow : route.wide;
   const at = (q:number) => sample(knots, q, 1);
   return { x:at(chapter), dx:(at(chapter+.01)-at(chapter-.01))/.02 };
 }
@@ -257,7 +288,7 @@ export function storyPass(chapter: number, phone: boolean, widthPerStep: number)
   const blend = smooth((chapter-points[0][0])/.32);
   const { x, dx } = arc(chapter,phone);
   // Lean into each swing, a little less than the full travel angle.
-  const bank = .65*Math.atan(dx*widthPerStep/100)*180/Math.PI;
+  const bank = .5*Math.atan(dx*widthPerStep/100)*180/Math.PI;
   return { blend, x, heave:.42*sample(points,chapter,1),
     scale:sample(points,chapter,2), bank };
 }
