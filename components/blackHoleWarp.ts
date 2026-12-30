@@ -80,10 +80,11 @@ uniform float uProgress;
 uniform vec2  uHole;     // hole centre in UV (y already GL-flipped)
 uniform float uAspect;   // viewport w/h
 
-// The real BlackHoleLaser floats above this shader; there is NO growing black
-// disk in the fragment output. The visual is content STREAKING radially toward
-// the hole (spaghettification), with a gentle swirl and chromatic fringing —
-// the extending stretch reads as material being drawn into the hole on top.
+// The real BlackHoleLaser floats above this shader. This is the page falling
+// into it: every pixel asks where it was before the hole got hold of it. In
+// free fall r^1.5 drops evenly with time, so what is close goes first and
+// fast, what is far barely stirs and then follows, and everything stretches
+// towards the hole and curls round it on the way, with no fixed shape to it.
 vec2 mirrorUv(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
 
 void main() {
@@ -97,55 +98,34 @@ void main() {
 
   float p = uProgress;
 
-  // gentle swirl — reduced from 3.4 so the radial stretch reads over the twist
-  ang += p * 1.8 * exp(-r * 3.0);
-
-  // radial in-fall — sample from further out so content streams toward the hole,
-  // then an extra late-stage collapse yanks everything in at the end
-  float pull = p * 0.72 / (r + 0.16);
-  float sr   = r * (1.0 + pull);
-  sr = mix(sr, sr * (1.0 + p * 1.7), smoothstep(0.55, 1.0, p));
-
-  vec2 pullDir = vec2(cos(ang), sin(ang));
-
-  // Radial motion blur: sample along the pull direction, near→far. Each step
-  // pushes the sample a fraction further toward the origin, so the near-hole
-  // streak reads as the current UV smeared into the hole. Weighted so the base
-  // sample dominates while later steps fade — the extending stretch.
-  const int SAMPLES = 6;
+  float fallen = 2.6 * p * p;
   vec3 col = vec3(0.0);
   float total = 0.0;
-  vec2 chromaDir = normalize(uv - uHole + 1e-5);
-  float ca = p * 0.014 * (0.4 + r);
+  // Blur along the path: the same pixel at a few moments just before this one.
+  const int SAMPLES = 8;
   for (int i = 0; i < SAMPLES; i++) {
-    float t   = float(i) / float(SAMPLES - 1);
-    float ext = 1.0 + t * p * 0.55;      // each sample stretches a bit further
-    vec2  sd  = pullDir * (sr * ext);
+    float t = float(i) / float(SAMPLES - 1);
+    float q = fallen * (1.0 - 0.10*t);
+    float from = pow(pow(r, 1.5) + q, 2.0/3.0);
+    // Turned the way the disc spins, more the deeper it has fallen.
+    float a = ang - 0.75 * log(from / max(r, 0.02)) * smoothstep(0.0, 0.25, p);
+    vec2 sd = from * vec2(cos(a), sin(a));
     sd.x /= uAspect;
     vec2 suv = uHole + sd;
-
-    float cr = texture2D(uTex, mirrorUv(suv + chromaDir * ca)).r;
-    float cg = texture2D(uTex, mirrorUv(suv)).g;
-    float cb = texture2D(uTex, mirrorUv(suv - chromaDir * ca)).b;
-
-    float w = 1.0 - t * 0.55;             // near samples dominate
-    col += vec3(cr, cg, cb) * w;
+    // Past the picture there is only black sky.
+    vec2 past = max(-suv, suv - 1.0);
+    float inside = 1.0 - smoothstep(0.0, 0.10, max(past.x, past.y));
+    float w = 1.0 - 0.6*t;
+    col += texture2D(uTex, mirrorUv(suv)).rgb * inside * w;
     total += w;
   }
   col /= total;
 
-  // The hole sits at (or above) the top edge, so most in-fall samples come
-  // from past the image. A hard black there read as a fake patch over the
-  // hole, so the mirrored edge fades out into the sky's own deep-space tone.
-  vec2 edgeSd = pullDir * sr;
-  edgeSd.x /= uAspect;
-  vec2 edgeSuv = uHole + edgeSd;
-  vec2 past = max(-edgeSuv, edgeSuv - 1.0);
-  float outside = max(max(past.x, past.y), 0.0);
-  col = mix(col, vec3(0.025, 0.035, 0.09), smoothstep(0.0, 0.45, outside));
-
-  // dim the whole frame as it finishes folding into the hole
-  col *= (1.0 - smoothstep(0.72, 1.0, p));
+  // Falling light reddens and dims before it is gone.
+  float deep = smoothstep(0.55, 0.16, r) * smoothstep(0.02, 0.3, p);
+  col *= mix(vec3(1.0), vec3(0.95, 0.42, 0.16), deep);
+  col *= mix(1.0, smoothstep(0.05, 0.20, r), smoothstep(0.02, 0.3, p));
+  col *= 1.0 - smoothstep(0.85, 1.0, p);
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -307,8 +287,8 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
   // The page streams into the hole while the camera sets off after it.
   gsap.to(uniforms.uProgress, {
     value: 1,
-    duration: 1.7,
-    ease: 'power3.in',
+    duration: 2.1,
+    ease: 'none', // the fall speeds up by itself
     onUpdate: draw,
     onComplete: fall ? undefined : finish,
   });

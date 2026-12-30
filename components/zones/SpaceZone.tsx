@@ -25,6 +25,7 @@ import bookStyles from './Sketchbook.module.css';
 import { flyPrint } from './paperFlight';
 import type { ModelName } from './storyObjects';
 import type { FlightPose } from './shuttle';
+import { infall, type Infall } from './infall';
 import { createFlightPath, createStoryGlide, orbitalTrack, portalPass, returnPass, type TrackPose } from './flightPath';
 import LinkedInCarousel, { type LinkedInPost } from '@/components/LinkedInCarousel';
 
@@ -428,6 +429,9 @@ export default function SpaceZone() {
     let lunarStart: number | undefined;
     let pendingEntry=false;
     let lastApproach = 1;
+    // Where the shuttle was last seen flying on its own, and its fall from there.
+    let caught: { x: number; y: number; bank: number; depth: number } | undefined;
+    let fall: { path: Infall; scale: number } | undefined;
     // Shy shuttle: when the cursor touches it, it eases a short way in the
     // opposite direction and stays there. No chase, no return trip.
     let cursor: { x: number; y: number } | undefined;
@@ -648,18 +652,28 @@ export default function SpaceZone() {
       const skyVisibility = 1-smooth((bottom/height-.95)/.4);
       const visibility = failed ? failed.visible*Math.min(veil,fallVisibility)*skyVisibility
         : clearOfClouds*Number(phase < 1)*(1-turn*(1-veil));
-      // Express the fixed centre in the orbiter camera's coordinate system.
-      // Its 60-unit field spans twice the CSS width, before bank and depth.
-      const shipDepth = pose.depth*(1-.18*dive);
-      const radians = bank*Math.PI/180;
-      const dx = (.5-x/100)*width, dy = (y-focusY)*height;
-      const units = 30/Math.max(1,shipWidth*shipDepth);
+      let shipDepth = pose.depth*(1-.18*dive);
+      const holeX = layer.width/2, holeTop = focusY*height;
+      if (!captured) {
+        caught = { x:x/100*layer.width, y:y*layer.height, bank, depth:shipDepth };
+        fall = undefined;
+      } else if (!fall && phase < 1) {
+        // Start exactly where it was, unless a fast scroll left it off screen.
+        const from = caught && caught.y > -.1*height && caught.y < 1.15*height ? caught
+          : { x:x/100*layer.width, y:y*layer.height, bank, depth:shipDepth };
+        const angle = from.bank*Math.PI/180;
+        fall = {
+          path: infall(from.x-holeX, holeTop-from.y, Math.sin(angle), Math.cos(angle), 1, 3, .15*hole.offsetHeight),
+          scale: shipWidth*from.depth/30,
+        };
+      }
+      const plunging = diving && fly ? fall : undefined;
       if (visibility > 0) {
         fly?.({progress:flight,bank:bank*(1-loop),wing:pass.roll*pass.blend*(1-loop)+.42*loop,still,capture:phase,launch:lift,turn:signedTurn,
-          targetX: (dx*Math.cos(radians)-dy*Math.sin(radians))*units,
-          targetY: (dx*Math.sin(radians)+dy*Math.cos(radians))*units,
+          dive: plunging ? { ...plunging, phase, width:layer.width, height:layer.height, x:holeX, y:holeTop } : undefined,
           release:path.release,separation,enginePower:path.enginePower,stall:failed});
       }
+      if (plunging) { x = 50; y = .5; bank = 0; shipDepth = 1; } // the canvas draws the whole fall
       craft.setProperty('--visible',String(visibility));
       craft.setProperty('--thrust',String(path.enginePower));
       // Pixels, so the ship moves on the compositor (transform), not by layout.

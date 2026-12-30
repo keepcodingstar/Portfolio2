@@ -1,3 +1,4 @@
+import { infall, infallAt, infallClock, infallPull } from './infall';
 import { makeStudio, type ModelName } from './storyObjects';
 
 const clamp=(v:number,min:number,max:number)=>Math.min(max,Math.max(min,v));
@@ -70,21 +71,23 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
       node.dataset.captured='';
       const hide=()=>{node.style.visibility='hidden';};
       if(!motion.matches){hide();return true;}
-      const frames=Array.from({length:25},(_,i)=>{
-        const t=i/24,angle=side*2.3*t*t;
-        const r=(1-t*t)**1.6;
-        const tx=cx+(sx*Math.cos(angle)-sy*Math.sin(angle))*r;
-        const ty=cy+(sx*Math.sin(angle)+sy*Math.cos(angle))*r;
-        const stretch=Math.sin(t*Math.PI);
-        const scale=(1-t**2)**2;
-        const rotation=spin+angle+side*t*t*t*3;
+      const speed=Math.hypot(vx,vy)||1;
+      const path=infall(sx,sy,vx/speed,vy/speed,side,2.6,horizon.offsetHeight*.15);
+      const frames=Array.from({length:41},(_,i)=>{
+        const w=Math.min(1,infallClock(i/40));
+        const at=infallAt(path,w),pull=infallPull(path,w);
+        const near=at.r/path.dark;
+        // Stretch along the path, whatever way up the object is.
+        const turn=pull.angle-Math.PI/2;
+        const size=clamp(near/1.4,0,1);
         return {
-          transform:'translate3d('+tx+'px,'+ty+'px,0) rotate('+rotation+'rad) scale('+
-            scale*(1-.54*stretch)+','+scale*(1+1.1*stretch)+')',
-          opacity:clamp((1-t)*4,0,1),
+          transform:'translate3d('+(cx+at.x)+'px,'+(cy+at.y)+'px,0) rotate('+turn+'rad) scale('+
+            size*pull.thin+','+(.35+.65*size)*pull.long+') rotate('+(spin-turn+side*1.2*w*w)+'rad)',
+          filter:'sepia('+clamp(2-near,0,1)+') saturate('+(1+2*clamp(2-near,0,1))+') brightness('+clamp((near-.7)*2,0,1)+')',
+          opacity:clamp((near-.6)*3,0,1),
         };
       });
-      const warp=node.animate(frames,{duration:860,easing:'linear'});
+      const warp=node.animate(frames,{duration:1300,easing:'linear'});
       warp.onfinish=hide;
       return true;
     }

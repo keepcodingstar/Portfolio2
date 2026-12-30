@@ -50,7 +50,7 @@ test('a turn precedes descent, and falling stages never rewind or reattach', () 
 });
 
 test('capture is terminal even after a rapid reversal or reduced motion change', () => {
-  for (const frames of [4, 110]) {
+  for (const frames of [4, 150]) {
     const fly = flight();
     const entering = fly(8, 1, .94, frames);
     assert.equal(entering.captured, true);

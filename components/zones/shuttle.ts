@@ -2,10 +2,11 @@
 // https://science.nasa.gov/3d-resources/space-shuttle-a/
 import {
   AdditiveBlending, CylinderGeometry, DirectionalLight, Group, HemisphereLight,
-  Mesh, OrthographicCamera, Scene, ShaderMaterial, WebGLRenderer, Object3D, Vector2, type Material,
+  Mesh, OrthographicCamera, Scene, ShaderMaterial, WebGLRenderer, Object3D, Vector3, Vector4, type Material,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { INFALL_GLSL, infallClock, infallPull, type Infall } from './infall';
 
 
 function ease(value: number, from: number, to: number) {
@@ -122,49 +123,60 @@ function fallingPart(scene:Scene,part:Object3D,side:number){
   };
 }
 
-// The local +Z axis runs nose to engines (-2.08 to 25.81 in this GLB).
-// Pull each vertex independently. The nose falls first, the wings pinch
-// inward, then the last engine crosses the same point as the nose.
+// While the shuttle is held by the hole every vertex follows the fall on its
+// own, a little ahead or behind by where it sits on the hull. That bends the
+// shuttle along its path and stretches it as it speeds up, with no fixed shape.
 function tidalField() {
-  const pull = { value: 0 };
-  const sink = { value: 0 };
-  const focus = { value: new Vector2() };
+  const uniforms = {
+    uFalling:{value:0}, uFall:{value:new Vector4()}, uBody:{value:new Vector4()},
+    uHole:{value:new Vector3()}, uV0:{value:1},
+  };
   function apply(material: Material) {
     material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms, { uPull:pull, uSink:sink, uFocus:focus });
-      shader.vertexShader = `
-        uniform float uPull, uSink;
-        uniform vec2 uFocus;
-      ` + shader.vertexShader.replace('#include <project_vertex>', `
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = 'uniform float uFalling;\n' + INFALL_GLSL
+        + shader.vertexShader.replace('#include <project_vertex>', `
         #include <project_vertex>
-        if (uPull > 0.0) {
-          float nose = clamp((25.81 - position.z) / 27.89, 0.0, 1.0);
-          float advance = uPull * (65.0*nose*nose - 5.0) + 30.0*uSink;
-          float y = mvPosition.y + advance;
-          float remaining = max(0.0, uFocus.y - y);
-          float along = clamp(y / max(1.0, uFocus.y), 0.0, 1.0);
-          float width = inversesqrt(1.0 + uPull*(1.1 + 6.0*nose));
-          // Curve the stretched tip off the tangent toward the centre.
-          // Collapse the cross section as it crosses, without a global fade.
-          float pinch = smoothstep(0.0, 18.0, remaining);
-          mvPosition.x = mvPosition.x * width * pinch + uFocus.x * along * along;
-          mvPosition.y = min(y, uFocus.y);
+        vHole = 9.0;
+        if (uFalling > 0.0) {
+          mvPosition.xy = infall(mvPosition.xy);
           gl_Position = projectionMatrix * mvPosition;
         }
       `);
+      // Light climbing out of the hole reddens, then fails to climb out at all.
+      shader.fragmentShader = 'varying float vHole;\n' + shader.fragmentShader.replace('#include <dithering_fragment>', `
+        #include <dithering_fragment>
+        float cool = 1.0 - smoothstep(1.0, 2.1, vHole);
+        float seen = smoothstep(0.72, 1.12, vHole);
+        gl_FragColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.42, 0.13), cool) * seen;
+        gl_FragColor.a *= seen;
+      `);
     };
   }
-  function update(phase: number, x = 0, y = 0) {
-    pull.value = ease(phase,.22,.84);
-    sink.value = ease(phase,.79,1);
-    focus.value.set(x,y);
+  function update(dive: Dive) {
+    const { path, phase, scale, width, height } = dive;
+    const w = infallClock(phase), pull = infallPull(path, w);
+    uniforms.uFalling.value = 1;
+    uniforms.uFall.value.set(path.r0, path.a0, path.lead, path.swirl);
+    uniforms.uBody.value.set(w, pull.long/pull.speed, scale, ease(phase,0,.3));
+    uniforms.uHole.value.set(dive.x-width/2, height/2-dive.y, path.dark);
+    uniforms.uV0.value = path.v0;
   }
   return { apply, update };
 }
 
+/** The fall into the hole. The canvas covers the whole layer while it lasts. */
+export type Dive = {
+  path: Infall; phase: number;
+  /** px per model unit at the moment it was caught. */
+  scale: number;
+  /** The layer's size and the hole's centre in it, px. */
+  width: number; height: number; x: number; y: number;
+};
+
 export type FlightPose = {
   turn: number; release: number; separation: number; progress: number;
-  capture: number; targetX?: number; targetY?: number; launch: number; bank: number; still: boolean;
+  capture: number; dive?: Dive; launch: number; bank: number; still: boolean;
   enginePower?: number; wing?: number; drift?: number; stall?: { pitch: number; roll: number };
 };
 
@@ -239,7 +251,7 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
     const falling=(release>0 && release<1)||(separation>0 && separation<1);
     // Extend the transparent viewport below the ship only during staging.
     // Keep pixels per world unit fixed so the orbiter never jumps in size.
-    if(extended!==falling){
+    if(extended!==falling && !diving){
       extended=falling;
       const factor=falling?Math.max(4,Math.ceil(innerHeight/(host.offsetHeight*1.82)*1.6)+1):1;
       camera.bottom=32-80*factor;
@@ -247,17 +259,22 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
       renderer.setSize(360,Math.min(4096,480*factor),false);
       renderer.domElement.style.height=182*factor+'%';
     }
-    // Make room above the nose, maintaining the original model scale and
-    // anchor. The staging viewport extends in the opposite direction.
-    if (!diving && capture > 0) {
-      diving = true;
-      camera.top = 96;
-      camera.updateProjectionMatrix();
-      renderer.setSize(360,864,false);
-      renderer.domElement.style.height = '327.6%';
-      renderer.domElement.style.top = '-167.6%';
+    // The fall bends the hull across the sky, so draw in the layer's own px.
+    const dive = pose.dive;
+    if (dive) {
+      const { width, height } = dive;
+      if (!diving || camera.right !== width/2 || camera.top !== height/2) {
+        diving = true;
+        camera.left = -width/2; camera.right = width/2;
+        camera.top = height/2; camera.bottom = -height/2;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.setSize(width,height,false);
+        renderer.domElement.style.cssText =
+          `width:${width}px;height:${height}px;left:calc(50% - ${width/2}px);top:calc(50% - ${height/2}px)`;
+      }
+      tide.update(dive);
     }
-    tide.update(capture,pose.targetX,pose.targetY);
     const distance=32-camera.bottom;
     dropLeft(release,distance);
     dropRight(release,distance*.96);
@@ -305,7 +322,7 @@ export async function mountShuttle(host: HTMLElement, signal: AbortSignal) {
   return (next: FlightPose) => {
     const delta = Math.abs(next.progress-pose.progress) + .12*Math.abs(next.launch-pose.launch);
     if (previous && !delta && pose.drift===next.drift && next.capture===pose.capture &&
-        (!next.capture || (pose.targetX===next.targetX && pose.targetY===next.targetY)) &&
+        (!next.dive || (pose.dive?.x===next.dive.x && pose.dive.y===next.dive.y)) &&
         pose.stall?.pitch===next.stall?.pitch && pose.stall?.roll===next.stall?.roll &&
         pose.bank===next.bank && pose.wing===next.wing && next.still===pose.still && pose.turn===next.turn &&
         pose.enginePower===next.enginePower && pose.release===next.release && pose.separation===next.separation) return;

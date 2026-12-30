@@ -133,7 +133,7 @@ export function createFlightPath() {
       if (state === 'CONSUMED') {
         // Leaving mid-warp finishes the shot, even on an immediate revisit.
         if (still || capture < .55) plunge = -Infinity;
-        phase = clamp((now-plunge)/1500);
+        phase = clamp((now-plunge)/2300);
         turn = 0;
         altitude = target;
         moving = phase < 1;
@@ -294,9 +294,9 @@ export function createStoryGlide() {
 // a quadratic curve and point the nose along its tangent through the warp.
 export function portalPass(x: number, y: number, bank: number, phone: boolean,
   aspect: number, holeY: number, approach: number, dive: number) {
-  // Aim just below the rim before the automatic pull, including on phones.
+  // Wait well below the rim, so the pull has room to be seen.
   const dx = (phone ? 55 : 52) - x;
-  const dy = Math.max(phone ? .265 : .255, holeY+.182) - y;
+  const dy = holeY + (phone ? .27 : .30) - y;
   const startX = x + dx*ease(approach);
   const startY = y + dy*ease(approach);
   const span = 50 - startX;
