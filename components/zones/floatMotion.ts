@@ -76,7 +76,7 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
         return {
           transform:'translate3d('+(cx+at.x)+'px,'+(cy+at.y)+'px,0) rotate('+turn+'rad) scale('+
             size*pull.thin+','+(.35+.65*size)*pull.long+') rotate('+(spin-turn+side*1.2*w*w)+'rad)',
-          filter:'sepia('+clamp(2-near,0,1)+') saturate('+(1+2*clamp(2-near,0,1))+') brightness('+clamp((near-.7)*2,0,1)+')',
+          filter:'sepia('+clamp(2-near,0,1)+') saturate('+(1+2*clamp(2-near,0,1))+') hue-rotate('+(-22*clamp(2-near,0,1))+'deg) brightness('+clamp((near-.7)*2,0,1)+')',
           opacity:clamp((near-.6)*3,0,1),
         };
       });

@@ -63,6 +63,10 @@ npm run build                     # stop the dev server first (shared .next)
   point or direction) must be solved along the curve, or the disc's bends turn jagged.
 - The fall is one curve (`fallView`): dive, then the picture shrinks to 1px,
   1s black, reload. `html.from-hole` opens home out of the same black.
+- Everything that falls in shares one path, `components/zones/infall.ts`: the shuttle (bent point by point in its
+  vertex shader), toys thrown at the hole (`capture` in `floatMotion.ts`). It starts in the object's own direction,
+  curls the way the disc spins, stretches along the path, reddens, then goes dark. The clicked page
+  does the same in `blackHoleWarp.ts`. Don't scale or spin things separately from that path.
 - It is our own take on a colleague's black hole. Don't copy their code or images.
 
 ## Shuttle flight (must be preserved)
