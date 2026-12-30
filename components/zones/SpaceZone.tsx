@@ -611,7 +611,9 @@ export default function SpaceZone() {
       nudge.y += (nudge.toY-nudge.y)*ease;
       if (Math.abs(nudge.toX-nudge.x)+Math.abs(nudge.toY-nudge.y) > .3) update();
       if (layer.width && layer.height) { x += nudge.x/layer.width*100; y += nudge.y/layer.height; }
-      css.setProperty('--space-stars',String(smooth((bottom/height-.95)/.52)));
+      // Stars come in with space; at night the sky already has them.
+      const nightStars = parseFloat(document.documentElement.style.getPropertyValue('--stars')) || 0;
+      css.setProperty('--space-stars',String(Math.max(nightStars*launch, smooth((bottom/height-.95)/1.1))));
       css.setProperty('--stars-y',(scenery*1140+capture*360)+'px');
       css.setProperty('--near-y',(scenery*2680+capture*870)+'px');
       css.setProperty('--haze-y',(scenery*520+capture*160)+'px');
@@ -626,7 +628,9 @@ export default function SpaceZone() {
       });
       // The sky goes from navy to pure black as the hole comes into view.
       css.setProperty('--void',String(smooth(capture/.7)));
-      css.setProperty('--dark',String(.06+.78*smooth((bottom/height-.60)/.94)+.16*smooth(progress/.45)));
+      // Reach space early, but over about a screen and a half rather than
+      // one, so the sky never reads as a gradient band.
+      css.setProperty('--dark',String(smooth((bottom/height-.75)/1.55)));
       css.setProperty('--sky-in',String(smooth((launch-.05)/.75)));
       // Feather the story sky into the hero wherever the rail ends on screen,
       // so the hero's own sky and clouds show through in every time of day.
