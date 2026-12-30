@@ -123,7 +123,7 @@ export default function RootLayout({
             motion is uncovered pre-paint by Preloader's layout effect.
             ONLY the home route mounts a Preloader to clear this — guard on
             pathname so the other pages aren't left covered. */}
-        <script dangerouslySetInnerHTML={{ __html: "if(location.pathname==='/'){document.documentElement.classList.add('pl-cover');document.body.classList.add('preloading')}" }} />
+        <script dangerouslySetInnerHTML={{ __html: "if(location.pathname==='/'){document.documentElement.classList.add('pl-cover');document.body.classList.add('preloading');try{if(sessionStorage.getItem('from-hole')){sessionStorage.removeItem('from-hole');document.documentElement.classList.add('from-hole')}}catch(e){}}" }} />
         <ProjectNavigation>{children}</ProjectNavigation>
         <SmoothScroll />
         <FeedbackPrompt />

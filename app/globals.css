@@ -306,6 +306,13 @@ html.pl-cover body::before {
 html.pl-cover.pl-reveal body::before {
   animation: intro-uncover .65s cubic-bezier(.4, 0, .28, 1) both;
 }
+/* After the fall into the black hole, home opens slowly out of the same black. */
+html.from-hole::after {
+  content: ''; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;
+  background: #000;
+  animation: from-hole 1.4s cubic-bezier(.45, 0, .3, 1) both;
+}
+@keyframes from-hole { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
 @keyframes intro-uncover { from { opacity: 1; } to { opacity: 0; } }
 
 .loader-core {
@@ -2038,7 +2045,6 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
 .altitude-bg .sky::after {
  background:url(/journey/stars.svg),url(/journey/stars.svg) 126px 43px/630px auto;
 }
-[data-light=night] .sky-hero .sky-eyebrow {color:#061533;text-shadow:0 0 8px #fff}
 .story-rail {
   position:relative;
   --origin:72lvh;
@@ -2469,6 +2475,30 @@ body.altitude-ready [data-reveal].in { opacity: 1; transform: none; }
   bottom: clamp(2rem, 8svh, 6rem);
   right: 1vw;
 }
+/* Night: light type. White clouds drift behind it, so a soft patch of night
+   shade sits over the clouds and under the type and portrait. It starts above
+   the hero and fades on every side, so no edge shows while scrolling. */
+[data-light=night] #zone-sky :is(.sky-corner, .sky-corner-k, .sky-corner-arrow, .sky-edge.up, .sky-edge.up .fc-arrow, .sky-edge.up .fc-dest, .sky-eyebrow, .sky-statement, .sky-resume) {
+  color: #f6f9ff;
+  text-shadow: 0 0 18px rgba(6, 17, 53, .55);
+}
+[data-light=night] #zone-sky :is(.sky-tail, .sky-role, .sky-role-em, .dia) { color: #d3e0f8; text-shadow: 0 0 14px rgba(6, 17, 53, .55); }
+.sky-hero::after {
+  content: ""; position: absolute; z-index: 1; inset: -30svh 0 0; pointer-events: none;
+  opacity: 0; transition: opacity .6s ease;
+  background:
+    radial-gradient(ellipse 62% 40% at 24% 53%, rgba(9, 24, 66, .86) 30%, rgba(9, 24, 66, .5) 62%, transparent),
+    linear-gradient(transparent, rgba(6, 17, 53, .52) 26%, rgba(6, 17, 53, .38) 36%, transparent 58%);
+}
+[data-light=night] body:not(.preloading) .sky-hero::after { opacity: 1; }
+/* Dusk: only the top of the sky is dark, so only the top labels turn light. */
+[data-light=dusk] #zone-sky :is(.sky-corner, .sky-corner-k, .sky-corner-arrow, .sky-edge.up, .sky-edge.up .fc-arrow, .sky-edge.up .fc-dest) {
+  color: #fff;
+  text-shadow: 0 0 14px rgba(38, 26, 84, .6);
+}
+[data-light=dusk] .sky-hero::after { background: linear-gradient(transparent, rgba(52, 40, 108, .78) 25%, rgba(52, 40, 108, .5) 33%, transparent 42%); }
+[data-light=dusk] #zone-sky .sky-eyebrow { color: #16181d; }
+[data-light=dusk] body:not(.preloading) .sky-hero::after { opacity: 1; }
 @media (max-width: 900px) {
   .sky-hero {
     padding-block: clamp(5rem, 12svh, 8rem) clamp(8rem, 25svh, 14rem);

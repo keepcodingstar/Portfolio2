@@ -29,7 +29,7 @@ export interface BlackHoleLaserProps {
 }
 
 const GLOW_LEVELS = 5;
-const NOISE_SIZE = 512;
+const NOISE_SIZE = 1024;
 
 function halton(index: number, base: number) {
   let f = 1, r = 0;
@@ -40,7 +40,7 @@ function halton(index: number, base: number) {
 export const BlackHoleLaser = ({
   className,
   style,
-  detail = 0.8,
+  detail = 0.9,
   anchor,
   color = '#f0c886',
   brightness = 1,
@@ -63,7 +63,7 @@ export const BlackHoleLaser = ({
     } catch { return; }
     renderer.autoClear = false;
     renderer.debug.checkShaderErrors = false; // the log read stalls the GPU
-    const pageDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const pageDpr = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(pageDpr);
     const canvas = renderer.domElement;
     canvas.style.cssText = 'width:100%;height:100%;display:block';
@@ -103,6 +103,7 @@ export const BlackHoleLaser = ({
       wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping,
     });
     noise.setSize(NOISE_SIZE, NOISE_SIZE);
+    noise.texture.anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy()); // more costs a lot and looks the same
     pass(NOISE, { uSize: { value: NOISE_SIZE } }).draw(noise);
 
     const traced = target();
@@ -118,15 +119,16 @@ export const BlackHoleLaser = ({
       uTime: { value: 40 }, uGain: { value: 1 }, uReach: { value: 99 }, uLevel: { value: -REST.height },
       uPoint: { value: 1 }, uCrowd: { value: 1 },
       uTint: { value: new THREE.Vector3(tint.r, tint.g, tint.b) },
-      uNoise: { value: noise.texture }, uNoiseSize: { value: NOISE_SIZE },
+      uNoise: { value: noise.texture },
     });
-    const resolve = pass(RESOLVE, { uNow: { value: traced.texture }, uPast: { value: history[0].texture }, uBlend: { value: 1 } });
+    const resolve = pass(RESOLVE, { uNow: { value: traced.texture }, uPast: { value: history[0].texture }, uBlend: { value: 1 },
+      uFirst: { value: 1 }, uSize: v2(), uJitter: trace.uniforms.uJitter });
     const down = pass(DOWN, { uSrc: { value: traced.texture }, uTexel: v2(), uSize: v2() });
     const up = pass(UP, { uSrc: { value: traced.texture }, uBase: { value: traced.texture }, uTexel: v2(), uSize: v2() });
     const final = pass(FINAL, {
       uTrace: { value: traced.texture }, uGlow: { value: traced.texture },
       uSize: v2(), uFade: { value: 1 },
-      uBloom: { value: 0 }, uEdge: { value: 1 },
+      uBloom: { value: 0 }, uEdge: { value: 1 }, uSpark: { value: new THREE.Vector4() },
     });
 
     // The page's own view: the hole sits exactly where the anchor element is,
@@ -147,7 +149,8 @@ export const BlackHoleLaser = ({
     const pointer = { x: 0, y: 0 };
     const lean = { x: 0, y: 0 };
     const idle = () => drift(rest, trace.uniforms.uTime.value, lean);
-    let quality = detail;   // lowered below if frames come in late
+    // Rays per CSS px. Dense screens get more; lowered below if frames come late.
+    let quality = detail * (pageDpr >= 1.5 ? 1.33 : 1);
     let leaning = 0;        // how far the camera leaned in the last frame
     let frames = 0;         // since the history was last thrown away
     let flip = 0;
@@ -160,7 +163,8 @@ export const BlackHoleLaser = ({
       const w = Math.max(2, Math.round(width * quality));
       const h = Math.max(2, Math.round(height * quality));
       traced.setSize(w, h);
-      history.forEach(t => t.setSize(w, h));
+      // The history is as sharp as the screen, whatever the ray pass is.
+      history.forEach(t => t.setSize(canvas.width, canvas.height));
       glow.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
       glowUp.forEach((t, i) => t.setSize(glow[i].width, glow[i].height));
       frames = 0;
@@ -181,13 +185,15 @@ export const BlackHoleLaser = ({
       u.uLook.value.set(Math.cos(v.look), Math.sin(v.look));
       u.uReach.value = v.reach;
       u.uGain.value = v.gain * brightness;
-      const n = frames % 8 + 1;
+      const n = frames % 16 + 1;
       u.uJitter.value.set(halton(n, 2) - 0.5, halton(n, 3) - 0.5);
       trace.draw(traced);
 
       resolve.uniforms.uPast.value = history[flip].texture;
       // A moving camera can lean on little of the last frame.
       resolve.uniforms.uBlend.value = Math.max(1 / (frames + 1), view ? 0.7 : 0.12 + Math.min(0.4, 12 * leaning));
+      resolve.uniforms.uFirst.value = frames ? 0 : 1;
+      resolve.uniforms.uSize.value.set(canvas.width, canvas.height);
       flip ^= 1;
       resolve.draw(history[flip]);
       frames++;
@@ -215,6 +221,8 @@ export const BlackHoleLaser = ({
       f.uSize.value.set(canvas.width, canvas.height);
       f.uBloom.value = 0.42;
       f.uEdge.value = anchor && !view ? 1 : 0;
+      const dpr = canvas.width / width;
+      f.uSpark.value.set(v.x * dpr, (height - v.y) * dpr, (v.dot ?? 0) * dpr, v.spark ?? 0);
       final.draw(null);
     };
 
@@ -245,18 +253,22 @@ export const BlackHoleLaser = ({
 
     // The disc moves slowly, so 30fps is enough; scrolling stays smooth
     // because the compositor moves the last frame.
-    let raf = 0, lastDraw = 0, lastTick = 0, late = 0, ticks = 0;
+    let raf = 0, lastDraw = 0, lastTick = 0, late = 0, ticks = 0, best = 99;
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
       const tick = now - lastTick;
       lastTick = now;
       if (view || document.hidden || !inView) { ticks = late = 0; return; }
       if (tick < 200 && ++ticks > 20) {
-        if (tick > 30) late++;
+        // Late means slower than this screen's own pace. A Mac in Low Power Mode
+        // runs every page at 30fps, which is not a reason to blur the hole.
+        best = Math.min(best, tick);
+        if (tick > Math.max(24, best * 1.7) || tick > 38) late++;
         if (ticks >= 80) {
           // Resizing the ray pass never touches the canvas, so nothing flashes.
-          if (late > 30 && quality > 0.45) { quality = Math.max(0.45, quality * 0.8); setSize(); }
+          if (late > 24 && quality > 0.55) { quality = Math.max(0.55, quality * 0.8); setSize(); }
           ticks = late = 0;
+          best = 99;
         }
       }
       // Full rate only while the camera leans after the pointer.
@@ -276,13 +288,21 @@ export const BlackHoleLaser = ({
     };
     raf = requestAnimationFrame(animate);
 
-    let lastView = 0;
+    let lastView = 0, restQuality = 0;
     const handle = {
       rest: idle,
       setView(next: HoleView | null) {
         const changed = !view !== !next;
         view = next;
-        if (changed && (mount.clientWidth !== width || mount.clientHeight !== height)) setSize();
+        // The fall draws twice as often as the resting hole, so it traces fewer rays.
+        const lighter = changed && !!next && quality > 0.75 * detail;
+        if (lighter) { restQuality = quality; quality = 0.75 * detail; }
+        else if (changed && !next && restQuality) { quality = restQuality; restQuality = 0; setSize(); }
+        if (changed && (lighter || mount.clientWidth !== width || mount.clientHeight !== height)) {
+          const before = rest;
+          setSize();
+          if (next) rest = before; // the anchor is no longer beside the canvas
+        }
         const now = performance.now();
         if (!changed) trace.uniforms.uTime.value += Math.min(0.05, (now - lastView) / 1000) * flowSpeed;
         lastView = now;

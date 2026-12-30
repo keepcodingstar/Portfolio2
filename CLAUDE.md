@@ -56,6 +56,10 @@ npm run build                     # stop the dev server first (shared .next)
   `fallView` in `blackHoleView.ts`. Its first frame must match the page's view.
 - The sky turns pure black at the apex (`--void`); the canvas draws its own bent stars over the
   page's. After changing the apex, rebake `public/warp/source*.jpg` with `.bh-sky` and the `.orbit` stars hidden.
+- The ray pass is coarser than the screen; RESOLVE rebuilds a full-size picture
+  from jittered frames. Raising the noise texture's anisotropy is very costly.
+- The fall is one curve (`fallView`): dive, then the picture shrinks to 1px,
+  1s black, reload. `html.from-hole` opens home out of the same black.
 - It is our own take on a colleague's black hole. Don't copy their code or images.
 
 ## Shuttle flight (must be preserved)
@@ -94,3 +98,5 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
   and swapped for another one each time he scrolls fully off screen (`?me=book|macbook|ipad` pins one). All cutouts share one 1800x1012 framing.
 - 2026-12-22: `Fireflies.tsx` runs only at night in the footer; they hover and fly away from the cursor. On phones the
   footer photo sits above the text (`--soil` is the ground colour under it) so nothing covers his face.
+- 2026-12-30: Night hero uses light type over a soft navy shade (`.sky-hero::after` in `globals.css`), because white clouds drift
+  behind the words. "Explore my work" stays dark; it sits on white cloud. `/work` pages have their own night (`app/work/night.css`).
