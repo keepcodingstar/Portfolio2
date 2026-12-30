@@ -98,3 +98,5 @@ Staging is irreversible and time-based; never turn it into a scroll scrub.
   and swapped for another one each time he scrolls fully off screen (`?me=book|macbook|ipad` pins one). All cutouts share one 1800x1012 framing.
 - 2026-12-22: `Fireflies.tsx` runs only at night in the footer; they hover and fly away from the cursor. On phones the
   footer photo sits above the text (`--soil` is the ground colour under it) so nothing covers his face.
+- 2026-12-30: Night hero uses light type over a soft navy shade (`.sky-hero::after` in `globals.css`), because white clouds drift
+  behind the words. "Explore my work" stays dark; it sits on white cloud. `/work` pages have their own night (`app/work/night.css`).
