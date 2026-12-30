@@ -67,7 +67,7 @@ vec2 infall(vec2 body){
   float thin = pow(max(1.0, length(go)/(0.008*uV0)), -0.45) * smoothstep(0.0, 0.8*uHole.z, length(p));
   go = normalize(go);
   vec2 at = mix(rigid, p + vec2(go.y, -go.x)*px.x*thin, uBody.w);
-  vHole = length(at)/uHole.z;
+  vHole = length(at)/uHole.z + 2.0*(1.0 - uBody.w); // colour eases in with the bend
   return uHole.xy + at;
 }
 `;

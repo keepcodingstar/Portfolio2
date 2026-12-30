@@ -69,7 +69,7 @@ export function mountFloatMotion(strip:HTMLElement,signal:AbortSignal){
       const frames=Array.from({length:41},(_,i)=>{
         const w=Math.min(1,infallClock(i/40));
         const at=infallAt(path,w),pull=infallPull(path,w);
-        const near=at.r/path.dark;
+        const near=at.r/path.dark+Math.max(0,1-4*w); // colour eases in too
         // Stretch along the path, whatever way up the object is.
         const turn=pull.angle-Math.PI/2;
         const size=clamp(near/1.4,0,1);
