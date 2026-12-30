@@ -3,7 +3,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import * as THREE from 'three';
 import { DOWN, FINAL, NOISE, RESOLVE, TRACE, UP, VERT } from './blackHoleShaders';
-import { liveHole, REST, type HoleView } from './blackHoleView';
+import { drift, liveHole, REST, type HoleView } from './blackHoleView';
 
 /**
  * A black hole with a glowing disc, drawn live. Each pixel follows a ray of
@@ -18,10 +18,8 @@ export interface BlackHoleLaserProps {
   style?: CSSProperties;
   /** Resolution of the ray pass, relative to CSS px. */
   detail?: number;
-  /** How far our own black, starry sky covers the page, in stage heights. */
-  reach?: number;
-  /** The stage hangs over the top of the page, so skip what no one can see. */
-  atPageTop?: boolean;
+  /** Selector of a sibling element that marks where the hole sits. */
+  anchor?: string;
   /** Tint of the disc's amber. */
   color?: string;
   brightness?: number;
@@ -43,8 +41,7 @@ export const BlackHoleLaser = ({
   className,
   style,
   detail = 0.8,
-  reach = 4,
-  atPageTop = false,
+  anchor,
   color = '#f0c886',
   brightness = 1,
   flowSpeed = 1,
@@ -118,7 +115,8 @@ export const BlackHoleLaser = ({
     const trace = pass(TRACE, {
       uCenter: v2(), uScale: { value: 1 }, uRoll: v2(), uJitter: v2(),
       uEye: { value: new THREE.Vector3() }, uFocal: { value: zoom }, uLook: v2(),
-      uTime: { value: 40 }, uGain: { value: 1 }, uReach: { value: reach }, uFar: { value: 12 }, uAbove: { value: new THREE.Vector3(0, 0, 1) },
+      uTime: { value: 40 }, uGain: { value: 1 }, uReach: { value: 99 }, uLevel: { value: -REST.height },
+      uPoint: { value: 1 }, uCrowd: { value: 1 },
       uTint: { value: new THREE.Vector3(tint.r, tint.g, tint.b) },
       uNoise: { value: noise.texture }, uNoiseSize: { value: NOISE_SIZE },
     });
@@ -131,11 +129,26 @@ export const BlackHoleLaser = ({
       uBloom: { value: 0 }, uEdge: { value: 1 },
     });
 
-    // The sphere of stars must hold everything the sky covers.
-    const far = Math.max(12, 1.4 * reach * REST.distance / zoom);
-    const above = new THREE.Vector3(0, 0, 1);
+    // The page's own view: the hole sits exactly where the anchor element is,
+    // with its size and tilt, while the canvas covers everything around it.
+    const measure = (): HoleView => {
+      const spot = anchor ? mount.parentElement?.parentElement?.querySelector<HTMLElement>(anchor) : null;
+      if (!spot) return { ...REST, reach: 99, x: width / 2, y: height / 2, scale: height, roll: 0, focal: zoom };
+      const m = new DOMMatrixReadOnly(getComputedStyle(spot).transform);
+      return {
+        ...REST, reach: 99, focal: zoom,
+        x: spot.offsetLeft + spot.offsetWidth / 2 + m.e, y: spot.offsetTop + spot.offsetHeight / 2 + m.f,
+        scale: spot.offsetHeight, roll: -Math.atan2(m.b, m.a),
+      };
+    };
     let width = 1, height = 1;
+    let rest: HoleView;
+    // Where the pointer is, and the camera's eased lean after it.
+    const pointer = { x: 0, y: 0 };
+    const lean = { x: 0, y: 0 };
+    const idle = () => drift(rest, trace.uniforms.uTime.value, lean);
     let quality = detail;   // lowered below if frames come in late
+    let leaning = 0;        // how far the camera leaned in the last frame
     let frames = 0;         // since the history was last thrown away
     let flip = 0;
     let view: HoleView | null = null;
@@ -151,16 +164,11 @@ export const BlackHoleLaser = ({
       glow.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
       glowUp.forEach((t, i) => t.setSize(glow[i].width, glow[i].height));
       frames = 0;
-      if (atPageTop && mount.parentElement) {
-        const m = new DOMMatrixReadOnly(getComputedStyle(mount.parentElement).transform);
-        const tilt = Math.atan2(m.b, m.a);
-        // A little is kept past the edge, for the glow it spills onto the page.
-        above.set(-Math.sin(tilt), Math.cos(tilt), (m.f + height / 2) / height + 0.04);
-      }
+      rest = measure();
     };
 
     const draw = () => {
-      const v: HoleView = view ?? { ...REST, reach, far, x: width / 2, y: height / 2, scale: height, roll: 0, focal: zoom };
+      const v = view ?? idle();
       const u = trace.uniforms;
       const sx = traced.width / width;
       u.uCenter.value.set(v.x * sx, (height - v.y) * (traced.height / height));
@@ -168,11 +176,10 @@ export const BlackHoleLaser = ({
       u.uRoll.value.set(Math.cos(v.roll), Math.sin(v.roll));
       u.uEye.value.set(v.distance, v.height, v.orbit);
       u.uFocal.value = v.focal;
+      u.uPoint.value = 1.4 / (v.scale * v.focal);
+      u.uCrowd.value = Math.min(1, (rest.scale / 1000) ** 1.4);
       u.uLook.value.set(Math.cos(v.look), Math.sin(v.look));
       u.uReach.value = v.reach;
-      u.uFar.value = v.far;
-      if (view) u.uAbove.value.set(0, 0, 1);
-      else u.uAbove.value.copy(above);
       u.uGain.value = v.gain * brightness;
       const n = frames % 8 + 1;
       u.uJitter.value.set(halton(n, 2) - 0.5, halton(n, 3) - 0.5);
@@ -180,7 +187,7 @@ export const BlackHoleLaser = ({
 
       resolve.uniforms.uPast.value = history[flip].texture;
       // A moving camera can lean on little of the last frame.
-      resolve.uniforms.uBlend.value = Math.max(1 / (frames + 1), view ? 0.7 : 0.12);
+      resolve.uniforms.uBlend.value = Math.max(1 / (frames + 1), view ? 0.7 : 0.12 + Math.min(0.4, 12 * leaning));
       flip ^= 1;
       resolve.draw(history[flip]);
       frames++;
@@ -207,7 +214,7 @@ export const BlackHoleLaser = ({
       f.uGlow.value = src.texture;
       f.uSize.value.set(canvas.width, canvas.height);
       f.uBloom.value = 0.42;
-      f.uEdge.value = view ? 0 : 1;
+      f.uEdge.value = anchor && !view ? 1 : 0;
       final.draw(null);
     };
 
@@ -224,6 +231,13 @@ export const BlackHoleLaser = ({
       });
     });
     ro.observe(mount);
+
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      pointer.x = event.clientX / window.innerWidth * 2 - 1;
+      pointer.y = event.clientY / window.innerHeight * 2 - 1;
+    };
+    window.addEventListener('pointermove', onPointer, { passive: true });
 
     let inView = true;
     const io = new IntersectionObserver(e => { inView = e[e.length - 1]?.isIntersecting ?? true; });
@@ -245,10 +259,18 @@ export const BlackHoleLaser = ({
           ticks = late = 0;
         }
       }
-      if (now - lastDraw < 1000 / 30 - 2) return;
+      // Full rate only while the camera leans after the pointer.
+      if (now - lastDraw < 1000 / 30 - 2 && leaning < 0.002) return;
       const dt = Math.min(0.05, (now - lastDraw) / 1000);
       lastDraw = now;
-      if (!reduceMotion) trace.uniforms.uTime.value += dt * flowSpeed;
+      if (!reduceMotion) {
+        const ease = 1 - Math.exp(-dt * 2.6);
+        const dx = (pointer.x - lean.x) * ease, dy = (pointer.y - lean.y) * ease;
+        lean.x += dx;
+        lean.y += dy;
+        leaning = Math.hypot(dx, dy);
+        trace.uniforms.uTime.value += dt * flowSpeed;
+      }
       else if (frames > 24) return; // settled; nothing moves
       draw();
     };
@@ -256,9 +278,7 @@ export const BlackHoleLaser = ({
 
     let lastView = 0;
     const handle = {
-      focal: zoom,
-      reach,
-      far,
+      rest: idle,
       setView(next: HoleView | null) {
         const changed = !view !== !next;
         view = next;
@@ -275,6 +295,7 @@ export const BlackHoleLaser = ({
       if (liveHole.current === handle) liveHole.current = null;
       cancelAnimationFrame(raf);
       cancelAnimationFrame(resizeRaf);
+      window.removeEventListener('pointermove', onPointer);
       ro.disconnect();
       io.disconnect();
       [noise, traced, ...history, ...glow, ...glowUp].forEach(t => t.dispose());
@@ -284,7 +305,7 @@ export const BlackHoleLaser = ({
       renderer.forceContextLoss();
       canvas.remove();
     };
-  }, [detail, reach, atPageTop, color, brightness, flowSpeed, zoom]);
+  }, [detail, anchor, color, brightness, flowSpeed, zoom]);
 
   return (
     <div

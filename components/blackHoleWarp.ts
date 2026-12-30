@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import * as THREE from 'three';
-import { fallView, liveHole, REST, type HoleView } from './blackHoleView';
+import { fallView, liveHole, type HoleView } from './blackHoleView';
 
 const FALL_SECONDS = 4.8;
 
@@ -213,25 +213,23 @@ export async function runWarp(holeX: number, holeY: number, destination = '/ai-e
   // The live black hole takes over the whole screen, above the page snapshot,
   // and its camera flies in. Its first frame matches the page exactly. It moves
   // out to <html> because its section is its own stacking context.
-  const bhStage = document.querySelector<HTMLElement>('.bh-stage');
+  const skyBox = document.querySelector<HTMLElement>('.bh-sky');
   const live = liveHole.current;
   let fall: ((t: number) => HoleView) | undefined;
-  if (bhStage && live) {
-    const tilt = new DOMMatrixReadOnly(getComputedStyle(bhStage).transform);
-    const start: HoleView = {
-      ...REST, x: holeX, y: holeY, scale: bhStage.offsetHeight,
-      roll: -Math.atan2(tilt.b, tilt.a), focal: live.focal, reach: live.reach, far: live.far,
-    };
-    const originalStyle = bhStage.getAttribute('style');
+  if (skyBox && live) {
+    const box = skyBox.getBoundingClientRect();
+    const rest = live.rest();
+    const start = { ...rest, x: rest.x + box.left, y: rest.y + box.top };
+    const originalStyle = skyBox.getAttribute('style');
     const home = document.createComment('black hole');
-    bhStage.before(home);
-    html.appendChild(bhStage);
-    bhStage.style.cssText =
+    skyBox.before(home);
+    html.appendChild(skyBox);
+    skyBox.style.cssText =
       'position:fixed;inset:0;width:100%;height:100%;transform:none;pointer-events:none;z-index:2147483646';
     restoreStage = () => {
-      if (originalStyle === null) bhStage.removeAttribute('style');
-      else bhStage.setAttribute('style', originalStyle);
-      home.replaceWith(bhStage);
+      if (originalStyle === null) skyBox.removeAttribute('style');
+      else skyBox.setAttribute('style', originalStyle);
+      home.replaceWith(skyBox);
       live.setView(null);
     };
     fall = t => {

@@ -47,12 +47,15 @@ npm run build                     # stop the dev server first (shared .next)
 
 - `BlackHoleLaser.tsx` runs the passes in `blackHoleShaders.ts` (ray-bent disc and stars,
   frame blending, glow). `detail` is the ray pass resolution; it lowers itself on
-  slow GPUs. Pixels above the page's top edge are skipped (`atPageTop`).
-- The stars sit on a sphere `uFar` from the hole and circle along its edge with the disc, never in towards it.
+  slow GPUs. The canvas fills `.bh-sky`; the empty
+  `.bh-stage` only marks where the hole sits.
+- The sky bends around a big invisible ring (the Einstein ring): long arcs on it, points farther out, nothing
+  inside it or through the disc. `drift` is the idle camera: slow orbit, sway, and a lean after the pointer.
+  Sameer asked for each of these.
 - Clicking the tape (`blackHoleWarp.ts`) hands the same canvas a camera path,
   `fallView` in `blackHoleView.ts`. Its first frame must match the page's view.
-- The sky turns pure black at the apex (`--void`); within `reach` the canvas draws its own bent stars over
-  the page's. After changing the apex, rebake `public/warp/source*.jpg` with `.bh-stage` hidden.
+- The sky turns pure black at the apex (`--void`); the canvas draws its own bent stars over the
+  page's. After changing the apex, rebake `public/warp/source*.jpg` with `.bh-sky` and the `.orbit` stars hidden.
 - It is our own take on a colleague's black hole. Don't copy their code or images.
 
 ## Shuttle flight (must be preserved)

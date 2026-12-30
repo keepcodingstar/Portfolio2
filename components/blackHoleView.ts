@@ -15,18 +15,30 @@ export interface HoleView {
   orbit: number;
   /** How far the camera has turned away from the hole, radians. */
   look: number;
-  /** How far our own sky covers the page around the hole, in view heights. */
+  /** How far out from the hole the sky is solid black, in view heights. */
   reach: number;
-  /** Radius of the sphere the stars sit on, in horizon radii. */
-  far: number;
   gain: number;
 }
 
-export const REST = { distance: 23, height: 0.17, orbit: 0, look: 0, gain: 1 };
+/** The view on the page. It drifts slowly around this; see `drift`. */
+export const REST = { distance: 23, height: 0.125, orbit: 0, look: 0, gain: 1 };
+
+/**
+ * The idle camera: a slow orbit with a little sway, plus a lean towards the
+ * pointer (-1 to 1 on each axis). The hole stays put in the picture; the sky
+ * behind it slides past and bends around it.
+ */
+export function drift(view: HoleView, time: number, lean: { x: number; y: number }): HoleView {
+  return {
+    ...view,
+    orbit: 0.0075 * time + 0.03 * Math.sin(0.08 * time) - 0.05 * lean.x,
+    height: view.height + 0.014 * Math.sin(0.12 * time) + 0.03 * lean.y,
+  };
+}
 
 /** The black hole on screen. The warp takes over its camera for the fall. */
 export const liveHole: {
-  current: null | { focal: number; reach: number; far: number; setView: (view: HoleView | null) => void };
+  current: null | { rest: () => HoleView; setView: (view: HoleView | null) => void };
 } = { current: null };
 
 const ramp = (a: number, b: number, t: number) => {
@@ -52,10 +64,10 @@ export function fallView(start: HoleView, t: number, width: number, height: numb
     focal: lerp(start.focal, 0.62, wide),
     distance: Math.exp(lerp(Math.log(start.distance), Math.log(1.004), drop)),
     height: start.height + 0.2 * ramp(0.1, 0.6, t) - 0.12 * ramp(0.7, 1, t),
-    orbit: 1.9 * t * t,
+    orbit: start.orbit + 1.9 * t * t,
     look: Math.PI * ramp(0.76, 0.98, t),
-    far: start.far * Math.pow(12, ramp(0, 0.5, t)),
-    reach: start.reach * Math.pow(8, ramp(0.02, 0.42, t)),
+    // The page shows through at first, so it can be seen streaming in.
+    reach: 0.36 * Math.pow(12, ramp(0.02, 0.42, t)),
     gain: start.gain * lerp(1, 0.22, ramp(0.25, 0.8, t)),
   };
 }

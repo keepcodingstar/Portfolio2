@@ -12,9 +12,12 @@ export default function TopBlackHole({near,enter}:{near:boolean;enter:()=>void})
         <span aria-hidden>&#8627;</span> Apex · point of no return
       </p>
 
-      <div className="bh-stage">
-        {near && <BlackHoleLaser zoom={1.32} reach={0.49} atPageTop />}
+      {/* The canvas fills the whole view, sky included. The empty stage only
+          marks where the hole sits, how big it is and how far it tilts. */}
+      <div className="bh-sky">
+        {near && <BlackHoleLaser zoom={1.32} anchor=".bh-stage" />}
       </div>
+      <div className="bh-stage" />
 
       {/* Scribbled margin note nudging visitors away from the hole, with a
           hand-drawn arrow curving up toward it. Decorative only. */}
